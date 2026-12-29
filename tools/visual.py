@@ -263,27 +263,39 @@ def accept(root, n, note):
 
 
 def chunks(text, width=37):
-    # Две строки. Предпочитаем границу фразы. Ни одно слово не отбрасываем.
-    parts = text.split()
-    while parts:
-        lines = []
-        for _ in range(2):
-            if not parts:
-                break
-            count = 1
-            while count < len(parts) and len(" ".join(parts[:count+1])) <= width:
-                count += 1
-            for i in range(count, 0, -1):
-                if parts[i-1].endswith((".", "?", "!", "…")) and (i == len(parts) or i >= 3):
-                    count = i
+    """Сначала законченная фраза. Для длинных фраз выбираем группы по смысловым границам."""
+    weak = set("в на у к с о со а и но как от из по для из-за что за над под не бы во это так он она её его вы мы я ты".split())
+    for sentence in re.split(r"(?<=[!?….])\s+", text.strip()):
+        words = sentence.split()
+        n = len(words)
+        best = {n: (0, [])}
+        for i in reversed(range(n)):
+            options = []
+            for j in range(i+1, n+1):
+                part = " ".join(words[i:j])
+                if len(part) > 2*width+1 and j > i+1:
                     break
-            if count < len(parts) and count > 1 and parts[count-1].lower() in "в на у к с о со а и но как от из по для из-за что за над под".split():
-                count -= 1
-            lines.append(" ".join(parts[:count]))
-            del parts[:count]
-            if lines[-1].endswith((".", "?", "!", "…")):
-                break
-        yield "\n".join(lines)
+                layouts = []
+                if len(part) <= width or j == i+1:
+                    layouts.append((0, part))
+                for k in range(i+1, j):
+                    a, b = " ".join(words[i:k]), " ".join(words[k:j])
+                    if max(len(a),len(b)) <= width:
+                        cost = abs(len(a)-len(b))*.24 + (9 if words[k-1].lower() in weak else 0)
+                        layouts.append((cost, a+"\n"+b))
+                if not layouts:
+                    continue
+                layout, caption = min(layouts)
+                boundary = 0 if j == n else 26
+                if words[j-1].endswith((",", "—")):
+                    boundary = 0
+                if words[j-1].lower() in weak:
+                    boundary += 30
+                penalty = (max(0, 23-len(part)))**2 * .24
+                score, rest = best[j]
+                options.append((score + layout + 45 + boundary + penalty, [caption] + rest))
+            best[i] = min(options)
+        yield from best[0][1]
 
 
 def reader(data):
