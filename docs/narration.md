@@ -1,6 +1,6 @@
 # 2.2.1 · Режиссура и запись голоса
 
-[Агент](../.codex/agents/narration_director.toml) · [Партитура выпуска](../examples/znakomy-golos-2/score.json) · [Разбор решений](../examples/znakomy-golos-2/narration.md) · [Переход к опорным кадрам](anchors.md)
+[Агент](../.codex/agents/narration_director.toml) · [Партитура выпуска](../examples/znakomy-golos-2/score.json) · [Разбор решений](../examples/znakomy-golos-2/narration.md) · [Переход к опорным кадрам](anchors.md) · [Ритм внутри фразы](rhythm.md)
 
 Здесь готовим исходный дубль. Монтаж пауз и выпуск мастера выполняет [критик на 2.2.2](intonation.md). На ней проверяем, где зритель успеет рассмотреть документ, сколько длится ожидание ответа и на какой слог приходится действие. При новом дубле эти решения проверяем заново.
 
