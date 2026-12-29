@@ -102,7 +102,8 @@ def init(path, root, title=None):
         save(root / "story.json", story)
         (root / "original.txt").write_bytes(path.read_bytes())
     ref = dict(revision=story["revision"], story_sha256=sha((root / "story.json").read_bytes()))
-    save(root / "evidence.json", {**ref, "sources": []})
+    save(root / "stages.json", dict(workflow=2, accepted=[]))
+    save(root / "evidence.json", {**ref, "sources": [], "reviews": []})
     (root / "concept.md").write_text("", encoding="utf8")
     rows = []
     for n, (bid, beat) in enumerate(scenes.items(), 1):
@@ -110,7 +111,7 @@ def init(path, root, title=None):
         shot.update(id=f"S{n:02}", beat=bid, lines=beat["line_ids"], sources=[])
         rows.append(shot)
     save(root / "plan.json", {**ref, "concept": "", "shots": rows})
-    print(f'{story["revision"]} · {len(rows)} сцен. Заполните досье, концепцию, план и frames/')
+    print(f'{story["revision"]} · {len(rows)} сцен. Начните с досье 2.1 в evidence.json')
 
 
 def get_frames(root, shots, folder="frames"):
@@ -173,15 +174,23 @@ def check_lettering(root, frames, steps, lines):
     return ledger
 
 
-def load(root, stop=6):
+def load(root, stop=None):
+    stages = pipeline(root)
+    board = board_stage(stages)
+    if stop is None:
+        stop = board
+    require(1 <= stop <= len(stages), "Неизвестный этап")
+    target = stages[stop-1][0]
     story = read(root / "story.json")
     scenes, lines = check_story(story)
     evidence = read(root / "evidence.json")
-    plan = read(root / "plan.json") if stop >= 4 else None
-    for data in ([evidence] if stop < 4 else [plan, evidence]):
+
+    def same_revision(data):
         require(data["revision"] == story["revision"]
                 and data["story_sha256"] == sha((root / "story.json").read_bytes()),
                 "Другая редакция сценария. Повторите сверку источников и плана")
+
+    same_revision(evidence)
     if (root / "original.txt").exists():
         require(story == plain(root / "original.txt", story["title"]), "Изменён исходный текст")
     sources = index(evidence["sources"], "id", "E")
@@ -194,18 +203,31 @@ def load(root, stop=6):
                 entry["rights"] in ("unknown", "reference_only", "cleared"), f"Статус {eid}")
         if entry["rights"] == "cleared":
             words(entry, ["permission"], eid)
-    if stop == 1:
+    pair = {}
+    if stages is STAGES:
+        if __package__:
+            from . import materials
+        else:
+            import materials
+        materials.check_archive(evidence, lines, sources)
+        if target != "archivist":
+            pair = materials.check_pair(root, story, lines, sources)
+    if target in ("archivist", "material_director"):
         return
     beats = read(root / "beats.json")["beats"]
     require(list(index(beats, "id", "B")) == list(scenes), "Проверьте порядок сцен в beats")
     for row in beats:
         words(row, ["before", "event", "pull", "withhold", "test"], row["id"])
-    if stop == 2:
+    if pair:
+        materials.check_choices(beats, pair)
+    if target == "silent_dramaturg":
         return
     treatment = (root / "concept.md").read_text(encoding="utf8").strip()
     require(treatment, "Пустая концепция")
-    if stop == 3:
+    if target == "visual_author":
         return
+    plan = read(root / "plan.json")
+    same_revision(plan)
     words(plan, ["concept"], "План")
     shots = index(plan["shots"], "id", "S")
     spans = []
@@ -224,7 +246,7 @@ def load(root, stop=6):
             require(any(sources[e]["status"] == "verified" for e in refs),
                     f"{sid} требует проверенного источника")
     require(spans == list(lines), "Пропуск, перестановка или повтор реплики")
-    if stop == 4:
+    if target == "shot_director":
         return
     silent = read(root / "silent.json")["shots"]
     require(list(index(silent, "id", "S")) == list(shots), "Сверьте порядок немой версии")
@@ -233,30 +255,31 @@ def load(root, stop=6):
         if "cue_at" in row:
             require(row["cue_at"] in shots[row["id"]]["lines"], f'Ранняя звуковая помета {row["id"]}')
         require(isinstance(row["cue"], str) and len(row["cue"]) <= 72, f'Длинная помета {row["id"]}')
-    if stop == 5:
+    if target == "access_editor":
         return
     frames = get_frames(root, shots)
     require(list(frames) == list(shots), "В немой версии нужны эскизы всех планов")
     steps = get_frames(root, lines, "steps") if (root / "steps").is_dir() else {}
     lettering = check_lettering(root, frames, steps, lines)
-    if stop >= 7:
+    if stop > board:
         review = read(root / "review.json")
         words(review, ["method", "retelling", "result", "limits"], "Независимая проверка")
-        require(review["sample"] == snapshot(root, 6), "Зритель видел предыдущую версию")
+        require(review["sample"] == snapshot(root, board), "Зритель видел предыдущую версию")
         require(review["result"] in ("revise", "pass"), "Опишите результат проверки")
         require(isinstance(review["findings"], list), "Нужны наблюдения")
         for note in review["findings"]:
             words(note, ["shot", "observation", "action"], "Наблюдение")
-            require(note["shot"] in shots and note["return_to"] in range(1, 7), "Куда вернуть замечание?")
-    if stop >= 8:
+            require(note["shot"] in shots and note["return_to"] in range(1, board+1), "Куда вернуть замечание?")
+    if target == "production_editor":
         require(review["result"] == "pass", "Сначала устраните сбой, затем новое независимое чтение")
         require((root / "handover.md").read_text(encoding="utf8").strip(), "Нет заявки продакшену")
     return dict(story=story, plan=plan, treatment=treatment, evidence=evidence, beats=beats, lettering=lettering,
-                silent=silent, frames=frames, steps=steps, labels=KINDS)
+                silent=silent, frames=frames, steps=steps, labels=KINDS, **pair)
 
 
 STAGES = [
     ("archivist", ["story.json", "original.txt", "evidence.json"]),
+    ("material_director", ["resonance.json", "derivatives.json"]),
     ("silent_dramaturg", ["beats.json"]),
     ("visual_author", ["concept.md"]),
     ("shot_director", ["plan.json"]),
@@ -265,24 +288,66 @@ STAGES = [
     ("first_viewer", ["review.json"]),
     ("production_editor", ["handover.md"]),
 ]
+LEGACY_STAGES = [step for step in STAGES if step[0] != "material_director"]
+
+
+def pipeline(root):
+    # Старые проекты уже имеют подписи без номера версии. Отсутствие файлов
+    # с идеями или самого журнала никогда не переключает новый проект на старый.
+    journal = root / "stages.json"
+    if journal.is_file():
+        log = read(journal)
+        if "workflow" not in log and log["accepted"]:
+            return LEGACY_STAGES
+        require(log.get("workflow", 2) == 2, "Неизвестная версия порядка этапов")
+    return STAGES
+
+
+def label(stages, n):
+    return f"2.{n}" if stages is STAGES else str(n)
+
+
+def participants(stages, agent):
+    if stages is STAGES:
+        if agent == "archivist":
+            return "archivist + document_researcher, object_researcher, witness_researcher"
+        if agent == "material_director":
+            return "material_director + resonance_editor"
+    return agent
+
+
+def board_stage(stages):
+    return next(i for i, (agent, _) in enumerate(stages, 1) if agent == "board_artist")
+
+
+def stage_number(stages, value):
+    if value is None:
+        return board_stage(stages)
+    for n in range(1, len(stages)+1):
+        if value in (str(n), label(stages, n)):
+            return n
+    raise ValueError(f"Неизвестный этап {value}. См. status")
 
 
 def snapshot(root, n):
     # Отпечаток всего пути, включая уже переданные работы.
+    stages = pipeline(root)
+    board = board_stage(stages)
     seq = [(p.relative_to(root).as_posix(), sha(p.read_bytes()))
-           for _, patterns in STAGES[:n] for pattern in patterns for p in sorted(root.glob(pattern))]
-    if n >= 6:
+           for _, patterns in stages[:n] for pattern in patterns for p in sorted(root.glob(pattern))]
+    if n >= board:
         seq.append(("view.html", sha((HERE / "view.html").read_bytes())))
-        cards = reader(load(root, 6))["cards"]
+        cards = reader(load(root, board))["cards"]
         seq.append(("captions", sha(json.dumps(cards, ensure_ascii=False).encode())))
     return sha(json.dumps(seq, ensure_ascii=False).encode())
 
 
 def current(root):
+    stages = pipeline(root)
     records = read(root / "stages.json")["accepted"] if (root / "stages.json").is_file() else []
     valid = []
     for n, rec in enumerate(records, 1):
-        if n > len(STAGES) or rec.get("agent") != STAGES[n-1][0]:
+        if n > len(stages) or rec.get("agent") != stages[n-1][0]:
             break
         try:
             observed = snapshot(root, n)
@@ -295,13 +360,15 @@ def current(root):
 
 
 def accept(root, n, note):
+    stages = pipeline(root)
     valid = current(root)
-    require(1 <= n <= len(STAGES) and n <= len(valid)+1, "Сначала завершите предыдущий этап")
+    require(1 <= n <= len(stages) and n <= len(valid)+1, "Сначала завершите предыдущий этап")
     require(note.strip(), "Нужно основание для передачи")
     load(root, n)
-    record = dict(agent=STAGES[n-1][0], note=note, snapshot=snapshot(root, n))
-    save(root / "stages.json", dict(accepted=valid[:n-1]+[record]))
-    print(f'{n} · {record["agent"]} · {record["snapshot"][:12]}')
+    record = dict(agent=stages[n-1][0], note=note, snapshot=snapshot(root, n))
+    log = {"workflow": 2} if stages is STAGES else {}
+    save(root / "stages.json", {**log, "accepted": valid[:n-1]+[record]})
+    print(f'{label(stages, n)} · {record["agent"]} · {record["snapshot"][:12]}')
 
 
 def chunks(text, width=37):
@@ -361,14 +428,16 @@ def render(name, data):
 
 
 def build(root, out, final=False):
-    depth = 8 if final else 6
-    require(len(current(root)) >= depth, f"Не завершены этапы 1–{depth}")
+    stages = pipeline(root)
+    board = board_stage(stages)
+    depth = len(stages) if final else board
+    require(len(current(root)) >= depth, f"Не завершены этапы {label(stages, 1)}–{label(stages, depth)}")
     data = load(root, depth)
     require(out.resolve() != root.resolve(), "Укажите отдельную папку для сборки")
     out.mkdir(parents=True, exist_ok=True)
     (out / "view.html").write_text(render("view.html", reader(data)), encoding="utf8")
     (out / "index.html").write_text(render("desk.html", data), encoding="utf8")
-    print(f'{len(data["frames"])} планов · отпечаток для проверки {snapshot(root, 6)}')
+    print(f'{len(data["frames"])} планов · отпечаток для проверки {snapshot(root, board)}')
     if final:
         save(out / "package.json", {**data, "review": read(root / "review.json"),
                                     "handover": (root / "handover.md").read_text(encoding="utf8")})
@@ -394,21 +463,26 @@ def main():
             sub.add_argument("--title")
         sub.add_argument("root", type=Path)
         if name in ("accept", "check"):
-            sub.add_argument("stage", type=int, choices=range(1, 9), nargs="?" if name == "check" else None, default=6)
+            sub.add_argument("stage", nargs="?" if name == "check" else None,
+                             help="2.1–2.9 или 1–9. У прежних проектов 1–8")
         if name == "accept":
             sub.add_argument("--note", required=True)
         if name in ("preview", "pack"):
             sub.add_argument("out", type=Path)
     a = parser.parse_args()
+    if a.command in ("check", "accept", "status"):
+        stages = pipeline(a.root)
+        if a.command != "status":
+            a.stage = stage_number(stages, a.stage)
     if a.command == "init":
         init(a.input, a.root, a.title)
     elif a.command == "status":
         valid = current(a.root)
-        for i, (agent, _) in enumerate(STAGES):
-            print(i+1, agent, valid[i]["note"] if i < len(valid) else "←" if i == len(valid) else "·")
+        for i, (agent, _) in enumerate(stages):
+            print(label(stages, i+1), participants(stages, agent), valid[i]["note"] if i < len(valid) else "←" if i == len(valid) else "·")
     elif a.command == "check":
         load(a.root, a.stage)
-        print(f"Проверка 1–{a.stage} пройдена")
+        print(f"Проверка до этапа {label(stages, a.stage)} пройдена")
     elif a.command == "accept":
         accept(a.root, a.stage, a.note)
     else:

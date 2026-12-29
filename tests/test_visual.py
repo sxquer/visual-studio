@@ -1,6 +1,7 @@
 import contextlib
 import io
-import json
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -22,6 +23,21 @@ class StudioTest(unittest.TestCase):
         self.update()
 
     def update(self):
+        ev = self.pr / "evidence.json"
+        evidence = v.read(ev)
+        evidence["reviews"] = [dict(role=k, sources=[], finding="Вымысел", gap="Нет архива")
+                               for k in ("documents", "objects", "witnesses")]
+        v.save(ev, evidence)
+        thread = dict(id="C1", setup="R1", payoff="R3", sources=[], need="Зов",
+                      shift="Отклик", gesture="Взгляд", risk="Рано")
+        decision = dict(idea="D1", verdict="try", reason="Ясно")
+        idea = dict(id="D1", title="Зов", kind="broll", mode="fiction", thread="C1", sources=[],
+                    start="R1", reveal="R2", basis="Вымысел", limit="Постановка", before="Шар",
+                    action="Касание", after="Шевельнулся", gain="Кто-то рядом", assets="Реквизит",
+                    fallback="Нить", test="Кто?", method="Макро")
+        v.save(self.pr / "derivatives.json", dict(ideas=[idea]))
+        v.save(self.pr / "resonance.json", dict(threads=[thread], decisions=[decision],
+               reviewed_sha256=v.sha((self.pr / "derivatives.json").read_bytes())))
         p = self.pr / "plan.json"
         plan = v.read(p)
         plan["concept"] = "Зов"
@@ -38,13 +54,13 @@ class StudioTest(unittest.TestCase):
         v.save(self.pr / "silent.json", dict(shots=silent))
         (self.pr / "concept.md").write_text("Выбор", encoding="utf8")
 
-    def accept(self, through=6):
+    def accept(self, through=7):
         for n in range(1, through+1):
             v.accept(self.pr, n, "Проверено")
 
     def review(self, result):
         v.save(self.pr / "review.json", dict(method="С титрами", retelling="Позвали",
-               result=result, limits="Агент", findings=[], sample=v.snapshot(self.pr, 6)))
+               result=result, limits="Агент", findings=[], sample=v.snapshot(self.pr, 7)))
         (self.pr / "handover.md").write_text("Снять", encoding="utf8")
 
     def test_preserve_and_escape(self):
@@ -64,11 +80,68 @@ class StudioTest(unittest.TestCase):
     def test_invalidate_from_first_change(self):
         self.accept()
         (self.pr / "concept.md").write_text("Другая идея", encoding="utf8")
-        self.assertEqual(len(v.current(self.pr)), 2)
+        self.assertEqual(len(v.current(self.pr)), 3)
         with self.assertRaises(ValueError):
             v.build(self.pr, self.work / "old")
-        v.accept(self.pr, 3, "Заново")
-        self.assertEqual(len(v.current(self.pr)), 3)
+        v.accept(self.pr, 4, "Заново")
+        self.assertEqual(len(v.current(self.pr)), 4)
+
+    def test_pair_stage_cli(self):
+        def run(*args):
+            return subprocess.run([sys.executable, "-B", v.__file__, args[0], self.pr, *args[1:]],
+                                  capture_output=True, text=True, check=True).stdout
+        status = run("status")
+        self.assertIn("2.1 archivist + document_researcher, object_researcher, witness_researcher ←", status)
+        self.assertIn("2.9 production_editor", status)
+        run("accept", "1", "--note", "Проверено")
+        self.assertIn("2.2 material_director + resonance_editor ←", run("status"))
+        run("check", "2.2")
+        run("accept", "2.2", "--note", "Проверено")
+        self.assertIn("2.3 silent_dramaturg ←", run("status"))
+        self.assertIn("2.7", run("check"))
+        with self.assertRaises(subprocess.CalledProcessError):
+            run("check", "2.10")
+
+    def test_ideas_must_be_reread_before_acceptance(self):
+        self.accept(through=1)
+        path = self.pr / "derivatives.json"
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaises(ValueError):
+            v.accept(self.pr, 2, "Поменялось после проверки")
+        review = self.pr / "resonance.json"
+        v.save(review, {**v.read(review), "reviewed_sha256": v.sha(path.read_bytes())})
+        v.accept(self.pr, 2, "Прочитано повторно")
+        self.assertEqual(len(v.current(self.pr)), 2)
+
+    def test_pair_invalidates_later_work(self):
+        self.accept()
+        self.review("pass")
+        for name in ("resonance.json", "derivatives.json"):
+            with self.subTest(name=name):
+                path = self.pr / name
+                original = path.read_bytes()
+                path.write_bytes(original + b" ")
+                self.assertEqual(len(v.current(self.pr)), 1)
+                with self.assertRaises(ValueError):
+                    v.load(self.pr, 8)
+                path.unlink()
+                self.assertEqual(len(v.current(self.pr)), 1)
+                with self.assertRaises(OSError):
+                    v.accept(self.pr, 2, "Нет файла")
+                with self.assertRaises(ValueError):
+                    v.accept(self.pr, 3, "Рано")
+                path.write_bytes(original)
+        self.assertEqual(len(v.current(self.pr)), 7)
+
+    def test_missing_journal_cannot_skip_pair(self):
+        self.accept(through=2)
+        (self.pr / "stages.json").unlink()
+        (self.pr / "derivatives.json").unlink()
+        self.assertEqual(v.current(self.pr), [])
+        v.accept(self.pr, 1, "Проверено")
+        with self.assertRaises(OSError):
+            v.accept(self.pr, 2, "Первый этап пройден")
+        self.assertEqual(v.read(self.pr / "stages.json")["workflow"], 2)
 
     def test_outdated_source(self):
         path = self.pr / "story.json"
@@ -108,27 +181,47 @@ class StudioTest(unittest.TestCase):
     def test_no_premature_release(self):
         self.accept()
         self.review("revise")
-        v.accept(self.pr, 7, "Есть сбой")
+        v.accept(self.pr, 8, "Есть сбой")
         with self.assertRaises(ValueError):
-            v.accept(self.pr, 8, "Передать")
+            v.accept(self.pr, 9, "Передать")
 
     def test_outdated_review(self):
         self.accept()
         self.review("pass")
         (self.pr / "frames/S01.svg").write_bytes((self.pr / "frames/S01.svg").read_bytes()+b"\n")
         with self.assertRaises(ValueError):
-            v.load(self.pr, 7)
+            v.load(self.pr, 8)
+
+    def test_review_can_return_to_pair_and_board(self):
+        self.review("revise")
+        path = self.pr / "review.json"
+        data = v.read(path)
+        data["findings"] = [dict(shot="S01", observation="Сбой", action="Уточнить", return_to=n)
+                            for n in [2, 7]]
+        v.save(path, data)
+        v.load(self.pr, 8)
+        data["findings"][0]["return_to"] = 8
+        v.save(path, data)
+        with self.assertRaises(ValueError):
+            v.load(self.pr, 8)
 
     def test_full(self):
         self.accept()
         self.review("pass")
-        v.accept(self.pr, 7, "Прочитано")
-        v.accept(self.pr, 8, "Передать")
+        v.accept(self.pr, 8, "Прочитано")
+        v.accept(self.pr, 9, "Передать")
         out = self.work / "out"
         v.build(self.pr, out, True)
         self.assertEqual({x.name for x in out.iterdir()}, {"package.json","shots.csv","view.html","index.html"})
         self.assertEqual(v.cell("=A1"), "'=A1")
-        self.assertNotIn("withhold", (out / "view.html").read_text(encoding="utf8"))
+        view = (out / "view.html").read_text(encoding="utf8")
+        self.assertNotIn("withhold", view)
+        package = v.read(out / "package.json")
+        for key in ("resonance", "derivatives"):
+            self.assertEqual(package[key], v.read(self.pr / (key + ".json")))
+            self.assertNotIn(key, view)
+        self.assertNotIn("Взгляд", view)
+        self.assertNotIn("Кто-то рядом", view)
 
     def test_text_needs_reason_and_exception(self):
         path = self.pr / "frames/S01.svg"
@@ -160,7 +253,15 @@ class StudioTest(unittest.TestCase):
     def test_checkpoints_survive_incomplete_redraw(self):
         self.accept()
         (self.pr / "frames/S01.svg").unlink()
-        self.assertEqual(len(v.current(self.pr)), 5)
+        self.assertEqual(len(v.current(self.pr)), 6)
+
+    def test_legacy_project_keeps_approvals(self):
+        root = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"
+        self.assertEqual(len(v.current(root)), 8)
+        out = self.work / "legacy"
+        v.build(root, out, True)
+        self.assertNotIn("derivatives", v.read(out / "package.json"))
+        self.assertEqual((out / "view.html").read_bytes(), (root / "preview/view.html").read_bytes())
 
     def test_episode(self):
         path = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"
