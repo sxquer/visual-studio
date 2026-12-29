@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+work/
+build/
+*.pem
+*.key
+*.mp3
+*.wav
+*.mov
+*.mp4
+*.edl
+*.fcpxml
