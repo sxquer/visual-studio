@@ -1,0 +1,4 @@
+* text=auto eol=lf
+**/preview/*.html -diff
+**/original.txt -text
+**/story.json -text

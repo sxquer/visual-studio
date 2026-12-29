@@ -239,6 +239,10 @@ def snapshot(root, n):
     # Отпечаток всего пути, включая уже переданные работы.
     seq = [(p.relative_to(root).as_posix(), sha(p.read_bytes()))
            for _, patterns in STAGES[:n] for pattern in patterns for p in sorted(root.glob(pattern))]
+    if n >= 6:
+        seq.append(("view.html", sha((HERE / "view.html").read_bytes())))
+        cards = reader(load(root, 6))["cards"]
+        seq.append(("captions", sha(json.dumps(cards, ensure_ascii=False).encode())))
     return sha(json.dumps(seq, ensure_ascii=False).encode())
 
 
@@ -246,7 +250,13 @@ def current(root):
     records = read(root / "stages.json")["accepted"] if (root / "stages.json").is_file() else []
     valid = []
     for n, rec in enumerate(records, 1):
-        if n > len(STAGES) or rec.get("agent") != STAGES[n-1][0] or rec.get("snapshot") != snapshot(root, n):
+        if n > len(STAGES) or rec.get("agent") != STAGES[n-1][0]:
+            break
+        try:
+            observed = snapshot(root, n)
+        except (ValueError, TypeError, OSError, KeyError, ElementTree.ParseError):
+            break
+        if rec.get("snapshot") != observed:
             break
         valid.append(rec)
     return valid
