@@ -16,3 +16,5 @@ build/
 
 # Локальная страница с кадром из рабочей копии
 **/watch.html
+
+**/listen-score.html

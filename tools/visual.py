@@ -102,7 +102,7 @@ def init(path, root, title=None):
         save(root / "story.json", story)
         (root / "original.txt").write_bytes(path.read_bytes())
     ref = dict(revision=story["revision"], story_sha256=sha((root / "story.json").read_bytes()))
-    save(root / "stages.json", dict(workflow=3, accepted=[]))
+    save(root / "stages.json", dict(workflow=4, accepted=[]))
     save(root / "evidence.json", {**ref, "sources": [], "reviews": []})
     (root / "concept.md").write_text("", encoding="utf8")
     rows = []
@@ -182,6 +182,22 @@ def anchor_tools():
     return anchors
 
 
+def narration_tools():
+    if __package__:
+        from . import narration
+    else:
+        import narration
+    return narration
+
+
+def score(root):
+    require(pipeline(root) is STAGES, "Партитура доступна в workflow 4")
+    require(len(current(root)) >= 2, "Сначала примите 2.1 и 2.2")
+    load(root, 2)
+    story = read(root / "story.json")
+    return narration_tools().check_score(root, story, check_story(story)[1])
+
+
 def load(root, stop=None):
     stages = pipeline(root)
     board = board_stage(stages)
@@ -224,7 +240,16 @@ def load(root, stop=None):
         return
     anchor_data = {}
     if stages is STAGES:
+        anchor_data["narration"] = narration_tools().check_narration(root, story, lines)
+        if target == "narration_director":
+            return
+        anchor_data["performance"] = narration_tools().check_performance(root, anchor_data["narration"])
+        if target == "intonation_critic":
+            return
+    if stages is STAGES or stages is V3_STAGES:
         anchor_data["anchors"] = anchor_tools().check_anchors(root, story, lines, sources, pair)
+        if stages is STAGES:
+            narration_tools().check_sync(anchor_data["anchors"], anchor_data["performance"])
         if target == "anchor_director":
             return
     beats = read(root / "beats.json")["beats"]
@@ -282,7 +307,8 @@ def load(root, stop=None):
         require(isinstance(review["findings"], list), "Нужны наблюдения")
         for note in review["findings"]:
             words(note, ["shot", "observation", "action"], "Наблюдение")
-            require(note["shot"] in shots and note["return_to"] in range(1, board+1), "Куда вернуть замечание?")
+            require(note["shot"] in shots and stage_number(stages, str(note["return_to"])) <= board,
+                    "Куда вернуть замечание?")
     if target == "production_editor":
         require(review["result"] == "pass", "Сначала устраните сбой, затем новое независимое чтение")
         require((root / "handover.md").read_text(encoding="utf8").strip(), "Нет заявки продакшену")
@@ -293,6 +319,8 @@ def load(root, stop=None):
 STAGES = [
     ("archivist", ["story.json", "original.txt", "evidence.json"]),
     ("material_director", ["resonance.json", "derivatives.json"]),
+    ("narration_director", ["score.json", "narration.json"]),
+    ("intonation_critic", ["performance.json"]),
     ("anchor_director", ["anchors.json"]),
     ("silent_dramaturg", ["beats.json"]),
     ("visual_author", ["concept.md"]),
@@ -302,8 +330,12 @@ STAGES = [
     ("first_viewer", ["review.json"]),
     ("production_editor", ["handover.md"]),
 ]
-V2_STAGES = [step for step in STAGES if step[0] != "anchor_director"]
+MEDIA = {"narration_director": "narration.wav", "intonation_critic": "performance.wav",
+         "anchor_director": "anchors.mp4"}
+V3_STAGES = [step for step in STAGES if step[0] not in ("narration_director", "intonation_critic")]
+V2_STAGES = [step for step in V3_STAGES if step[0] != "anchor_director"]
 LEGACY_STAGES = [step for step in V2_STAGES if step[0] != "material_director"]
+WORKFLOWS = {1: LEGACY_STAGES, 2: V2_STAGES, 3: V3_STAGES, 4: STAGES}
 
 
 def pipeline(root):
@@ -313,13 +345,15 @@ def pipeline(root):
         log = read(journal)
         if "workflow" not in log and log["accepted"]:
             return LEGACY_STAGES
-        if log.get("workflow") == 2:
-            return V2_STAGES
-        require(log.get("workflow", 3) == 3, "Неизвестная версия порядка этапов")
+        version = log.get("workflow", 4)
+        require(type(version) is int and version in WORKFLOWS, "Неизвестная версия порядка этапов")
+        return WORKFLOWS[version]
     return STAGES
 
 
 def label(stages, n):
+    if stages is STAGES and n >= 3:
+        return f"2.2.{n-2}" if n <= 4 else f"2.{n-2}"
     return str(n) if stages is LEGACY_STAGES else f"2.{n}"
 
 
@@ -339,8 +373,11 @@ def board_stage(stages):
 def stage_number(stages, value):
     if value is None:
         return board_stage(stages)
+    # Числовые ссылки в прежних заметках по-прежнему адресуют основные этапы.
+    if stages is not LEGACY_STAGES and value.isdigit():
+        value = f"2.{value}"
     for n in range(1, len(stages)+1):
-        if value in (str(n), label(stages, n)):
+        if value == label(stages, n):
             return n
     raise ValueError(f"Неизвестный этап {value}. См. status")
 
@@ -367,6 +404,14 @@ def current(root):
             break
         try:
             observed = snapshot(root, n)
+            # Архив без локального мастера переносим. Подмена имеющегося файла
+            # отменяет подпись этого этапа и все зависящие от него решения.
+            if stages is STAGES and rec["agent"] in MEDIA:
+                media = root / MEDIA[rec["agent"]]
+                if media.exists() and narration_tools().digest(media) != read(media.with_suffix(".json"))["sha256"]:
+                    break
+                if rec["agent"] == "narration_director" and narration_tools().needs_retake(root):
+                    break
         except (ValueError, TypeError, OSError, KeyError, ElementTree.ParseError):
             break
         if rec.get("snapshot") != observed:
@@ -382,11 +427,17 @@ def accept(root, n, note):
     require(note.strip(), "Нужно основание для передачи")
     load(root, n)
     agent = stages[n-1][0]
+    if agent in ("narration_director", "intonation_critic"):
+        require(not narration_tools().needs_retake(root), "Критик запросил новый дубль на 2.2.1")
+        narration_tools().check_audio(root)
+        if agent == "intonation_critic":
+            narration_tools().check_audio(root, "performance")
     if agent == "anchor_director":
         # Видео смотрят локально при приёмке. Подпись должна переноситься без него.
         anchor_tools().check_video(root)
     record = dict(agent=agent, note=note, snapshot=snapshot(root, n))
-    log = {} if stages is LEGACY_STAGES else {"workflow": 2 if stages is V2_STAGES else 3}
+    version = next(v for v, path in WORKFLOWS.items() if path is stages)
+    log = {} if stages is LEGACY_STAGES else {"workflow": version}
     save(root / "stages.json", {**log, "accepted": valid[:n-1]+[record]})
     print(f'{label(stages, n)} · {record["agent"]} · {record["snapshot"][:12]}')
 
@@ -476,15 +527,17 @@ def cell(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="command", required=True)
-    for name in ("init", "status", "check", "accept", "preview", "pack"):
+    for name in ("init", "status", "score", "check", "accept", "preview", "pack"):
         sub = cmds.add_parser(name)
         if name == "init":
             sub.add_argument("input", type=Path)
             sub.add_argument("--title")
         sub.add_argument("root", type=Path)
+        if name == "score":
+            sub.add_argument("--text", action="store_true", help="Вывести только речь с тегами после проверки")
         if name in ("accept", "check"):
             sub.add_argument("stage", nargs="?" if name == "check" else None,
-                             help="2.1–2.10 или 1–10. Для workflow 2 до 2.9, у первых проектов 1–8")
+                             help="2.1–2.10 или 1–10. В workflow 4 также 2.2.1 и 2.2.2 для озвучки")
         if name == "accept":
             sub.add_argument("--note", required=True)
         if name in ("preview", "pack"):
@@ -496,6 +549,13 @@ def main():
             a.stage = stage_number(stages, a.stage)
     if a.command == "init":
         init(a.input, a.root, a.title)
+    elif a.command == "score":
+        digest = score(a.root)
+        if a.text:
+            rows = read(a.root / "score.json")["lines"]
+            print("\n\n".join(row["text"] for row in rows), end="")
+        else:
+            print("score_sha256", digest)
     elif a.command == "status":
         valid = current(a.root)
         for i, (agent, _) in enumerate(stages):

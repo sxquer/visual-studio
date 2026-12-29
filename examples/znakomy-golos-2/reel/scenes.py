@@ -11,7 +11,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 cv.setNumThreads(3)
 ROOT = Path(os.getenv("ARCHIVE_DIR", "../archivist-proof"))
-VO = Path("voice")
 W, H, F = 1920, 1080, 24
 pi = math.pi
 M = "/System/Library/Fonts/"

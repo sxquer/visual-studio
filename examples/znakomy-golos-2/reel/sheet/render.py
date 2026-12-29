@@ -5,51 +5,24 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parent)
+sys.path.insert(0, str(Path.cwd().parent))
+from master import sheet_timing
+
 p = argparse.ArgumentParser()
-p.add_argument("--draft", action="store_true", help="Render a provisional 13.7 s clip")
-p.add_argument(
-    "--onset", type=float, help="Offset from start R73 to the first sound of ещё"
-)
 p.add_argument(
     "--samples", type=int, default=5, help="Shutter samples during the handoff"
 )
 p.add_argument("--scale", type=float, default=1.38)
 a = p.parse_args()
-if a.draft:
-    name = "preview"
-    first = 0
-    last = round(13.7 * 24)
-    start = 5.0
-    travel = 3.7
-else:
-    name = "shot"
-    D = {e["line_id"]: e for e in json.loads(Path("../voice/timings.json").read_text())}
-    first = round((D["R72"]["start"] - 0.53) * 24)
-    last = round((D["R74"]["end"] + 1.58) * 24)
-    delay = (
-        a.onset
-        if a.onset is not None
-        else (D["R73"]["end"] - D["R73"]["start"]) * 0.386
-    )
-    visible = D["R73"]["start"] + delay - first / 24
-    stop = D["R74"]["start"] - 0.67 - first / 24
-    # Lower right corner first crosses the screen boundary at 15.2% travel time.
-    travel = (stop - visible) / (1 - 0.152)
-    start = stop - travel
-n = last - first
-timing = dict(
-    first=first,
-    cut_before=last,
-    frames=n,
-    duration=n / 24,
-    travel_from=start,
-    travel_s=travel,
-    first_visible=start + 0.152 * travel,
-    rest=start + travel,
-)
+timing = sheet_timing()
+name = "shot"
+n = timing["frames"]
+start = timing["travel_from"]
+travel = timing["travel_s"]
 print(timing, flush=True)
 gpu = [
     "./sheet",

@@ -4,52 +4,32 @@
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from subprocess import Popen, check_output, run
 
 os.chdir(Path(__file__).resolve().parent)
+sys.path.insert(0, str(Path.cwd().parent))
+from master import F, drum_timing
+
 p = argparse.ArgumentParser()
-p.add_argument("--parts", type=Path)
-p.add_argument("--settings", type=Path, default=Path("timing.json"))
 p.add_argument("--out", type=Path, default=Path("shot.mp4"))
 p.add_argument("--samples", type=int, default=3)
 p.add_argument("--scale", type=float, default=1.45)
 p.add_argument("--preset", default="fast")
 p.add_argument("--preview", action="store_true")
 args = p.parse_args()
-fps = 24
-if args.parts:
-    parts = json.loads(args.parts.read_text())
-    a, b = ([q for q in parts if q["line_id"] == line] for line in ("R32", "R33"))
-    assert len(a) == len(b) == 3
-    first = round(a[0]["start"] * fps)
-    last = round((b[2]["end"] + 0.49) * fps)
-
-    def at(part, t):
-        return round((1 - t) * part["start"] + t * part["end"] - first / fps, 6)
-
-    settings = dict(
-        first_frame=first,
-        frames=last - first,
-        membrane=at(a[0], 0.83),
-        quill=at(a[1], 0.70),
-        start=at(a[2], 0.083),
-        voice=at(b[0], 0.12),
-        moving=at(b[1], 0.32),
-        line=at(b[2], 0.60),
-        stop=round(at(b[2], 1) - 0.25, 6),
-    )
-    args.settings.write_text(json.dumps(settings, ensure_ascii=False, indent=2) + "\n")
-d = json.loads(args.settings.read_text())
+fps = F
+d = drum_timing()
 print(json.dumps(d, ensure_ascii=False, indent=2), flush=True)
 duration = d["frames"] / fps
 times = [
     0,
     d["membrane"],
     d["quill"],
-    d["start"] + 0.71,
+    d["start"] + min(0.71, 0.4 * (d["voice"] - d["start"])),
     0.29 * d["start"] + 0.71 * d["voice"],
-    d["voice"] + 1.22,
+    d["voice"] + min(1.22, 0.7 * (d["moving"] - d["voice"])),
     d["moving"],
     d["line"],
     d["stop"],
@@ -131,4 +111,6 @@ assert (
     int(s["nb_frames"]),
 ) == ("video", w, h, "24/1", d["frames"])
 tmp.replace(args.out)
+if not args.preview and args.out == Path("shot.mp4"):
+    Path("timing.json").write_text(json.dumps(d, indent=2) + "\n")
 print(f"{w} × {h}, {s['nb_frames']} frames, {duration:.6f} seconds, no audio.")

@@ -6,15 +6,15 @@ import subprocess
 from pathlib import Path
 
 if __package__:
-    from .visual import read, load
+    from .visual import read, load, pipeline, stage_number
     from .anchors import check_video
 else:
-    from visual import read, load
+    from visual import read, load, pipeline, stage_number
     from anchors import check_video
 
 
 def player(root, poster=None):
-    load(root, 3)
+    load(root, stage_number(pipeline(root), "2.3"))
     data = read(root / "anchors.json")
     check_video(root)
     rows = data["anchors"]

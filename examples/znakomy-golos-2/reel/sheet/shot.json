@@ -1,10 +1,11 @@
 {
-  "first": 10442,
-  "cut_before": 10768,
-  "frames": 326,
-  "duration": 13.583333333333334,
-  "travel_from": 5.492232704402576,
-  "travel_s": 3.3844339622640893,
-  "first_visible": 6.0066666666667174,
-  "rest": 8.876666666666665
+  "narration_sha256": "7cfa823ec70c1b02abca276b4e8dddaac2b30122664e5d7e3721fd0ea9c2a876",
+  "first": 8753,
+  "cut_before": 9054,
+  "frames": 301,
+  "duration": 12.541666666666666,
+  "travel_from": 5.158084647798773,
+  "travel_s": 2.895033018867893,
+  "first_visible": 5.5981296666666935,
+  "rest": 8.053117666666667
 }

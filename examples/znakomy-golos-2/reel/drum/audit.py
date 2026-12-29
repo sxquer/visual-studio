@@ -5,11 +5,16 @@ import json
 import math
 import os
 import subprocess
+import sys
 from math import sin, tau
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parent)
+sys.path.insert(0, str(Path.cwd().parent))
+from master import drum_timing
+
 d = json.loads(Path("timing.json").read_text())
+assert d == drum_timing(), "Обновите кадры модели по текущему мастеру"
 speed = min(0.265, max(0.203, 1.02 / (d["voice"] - d["start"] - 0.31)))
 
 

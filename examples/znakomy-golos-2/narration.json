@@ -1,0 +1,948 @@
+{
+  "revision": "e3441e4325de2982",
+  "score_sha256": "d8cf575270129dc4483d62a48b4fa09960bf3a111596269b7040000b8c039c22",
+  "sha256": "a76e6987060995d4a5f4495d2014ce0b2a06120d9b753d26fe347a682e4c2e1a",
+  "duration": 359.641882,
+  "sample_rate": 44100,
+  "channels": 1,
+  "provider": "Higgsfield",
+  "model": "elevenlabs_v4",
+  "voice": "Alexey",
+  "source_format": "MP3, 128 кбит/с",
+  "extra_sheet_offset": 0.79,
+  "listening": "Прослушан исходный дубль, 60 реплик. Теги не произнесены. Ударение в имени Лоран расходится. Проверить склейку по R21 и места, где реплика обрывает ожидание ответа. Оригинал сервиса MP3, для монтажа декодирован в PCM без растяжения.",
+  "timings": [
+    {
+      "line_id": "R1",
+      "start": 0.065,
+      "end": 3.915
+    },
+    {
+      "line_id": "R2",
+      "start": 5.185,
+      "end": 10.395
+    },
+    {
+      "line_id": "R3",
+      "start": 11.17,
+      "end": 15.415
+    },
+    {
+      "line_id": "R4",
+      "start": 15.84,
+      "end": 21.02
+    },
+    {
+      "line_id": "R5",
+      "start": 21.82,
+      "end": 23.98
+    },
+    {
+      "line_id": "R6",
+      "start": 24.38,
+      "end": 29.595
+    },
+    {
+      "line_id": "R28",
+      "start": 30.21,
+      "end": 42.45
+    },
+    {
+      "line_id": "R7",
+      "start": 43.06,
+      "end": 49.485
+    },
+    {
+      "line_id": "R23",
+      "start": 50.105,
+      "end": 55.005
+    },
+    {
+      "line_id": "R29",
+      "start": 55.49,
+      "end": 62.01
+    },
+    {
+      "line_id": "R24",
+      "start": 62.69,
+      "end": 67.275
+    },
+    {
+      "line_id": "R25",
+      "start": 67.93,
+      "end": 70.45
+    },
+    {
+      "line_id": "R26",
+      "start": 70.94,
+      "end": 71.63
+    },
+    {
+      "line_id": "R27",
+      "start": 72.365,
+      "end": 78.445
+    },
+    {
+      "line_id": "R30",
+      "start": 78.875,
+      "end": 82.195
+    },
+    {
+      "line_id": "R31",
+      "start": 82.765,
+      "end": 85.875
+    },
+    {
+      "line_id": "R8",
+      "start": 86.655,
+      "end": 89.96
+    },
+    {
+      "line_id": "R32",
+      "start": 90.43,
+      "end": 100.395
+    },
+    {
+      "line_id": "R33",
+      "start": 100.875,
+      "end": 109.455
+    },
+    {
+      "line_id": "R9",
+      "start": 110.005,
+      "end": 117.705
+    },
+    {
+      "line_id": "R34",
+      "start": 118.48,
+      "end": 132.045
+    },
+    {
+      "line_id": "R35",
+      "start": 132.255,
+      "end": 141.895
+    },
+    {
+      "line_id": "R19",
+      "start": 142.465,
+      "end": 152.535
+    },
+    {
+      "line_id": "R20",
+      "start": 152.93,
+      "end": 159.695
+    },
+    {
+      "line_id": "R37",
+      "start": 160.22,
+      "end": 167.62
+    },
+    {
+      "line_id": "R38",
+      "start": 168.165,
+      "end": 178.535
+    },
+    {
+      "line_id": "R11",
+      "start": 179.07,
+      "end": 190.47
+    },
+    {
+      "line_id": "R12",
+      "start": 190.86,
+      "end": 196.815
+    },
+    {
+      "line_id": "R43",
+      "start": 197.26,
+      "end": 201.305
+    },
+    {
+      "line_id": "R14",
+      "start": 201.73,
+      "end": 212.47
+    },
+    {
+      "line_id": "R44",
+      "start": 212.86,
+      "end": 219.3
+    },
+    {
+      "line_id": "R45",
+      "start": 219.66,
+      "end": 227.945
+    },
+    {
+      "line_id": "R39",
+      "start": 228.415,
+      "end": 234.705
+    },
+    {
+      "line_id": "R17",
+      "start": 235.185,
+      "end": 237.5
+    },
+    {
+      "line_id": "R40",
+      "start": 237.805,
+      "end": 244.975
+    },
+    {
+      "line_id": "R41",
+      "start": 245.575,
+      "end": 246.62
+    },
+    {
+      "line_id": "R18",
+      "start": 247.06,
+      "end": 256.82
+    },
+    {
+      "line_id": "R36",
+      "start": 257.405,
+      "end": 261.535
+    },
+    {
+      "line_id": "R21",
+      "start": 261.725,
+      "end": 267.74
+    },
+    {
+      "line_id": "R42",
+      "start": 268.175,
+      "end": 271.38
+    },
+    {
+      "line_id": "R55",
+      "start": 271.92,
+      "end": 277.94
+    },
+    {
+      "line_id": "R56",
+      "start": 278.39,
+      "end": 284.23
+    },
+    {
+      "line_id": "R57",
+      "start": 284.62,
+      "end": 290.93
+    },
+    {
+      "line_id": "R58",
+      "start": 291.31,
+      "end": 294.35
+    },
+    {
+      "line_id": "R59",
+      "start": 294.885,
+      "end": 298.305
+    },
+    {
+      "line_id": "R60",
+      "start": 298.78,
+      "end": 301.23
+    },
+    {
+      "line_id": "R61",
+      "start": 301.61,
+      "end": 302.315
+    },
+    {
+      "line_id": "R62",
+      "start": 302.71,
+      "end": 309.65
+    },
+    {
+      "line_id": "R63",
+      "start": 310.045,
+      "end": 313.755
+    },
+    {
+      "line_id": "R64",
+      "start": 314.185,
+      "end": 317.17
+    },
+    {
+      "line_id": "R65",
+      "start": 317.63,
+      "end": 320.97
+    },
+    {
+      "line_id": "R66",
+      "start": 322.79,
+      "end": 326.4
+    },
+    {
+      "line_id": "R67",
+      "start": 326.83,
+      "end": 330.875
+    },
+    {
+      "line_id": "R68",
+      "start": 331.455,
+      "end": 333.635
+    },
+    {
+      "line_id": "R69",
+      "start": 334.05,
+      "end": 336.97
+    },
+    {
+      "line_id": "R70",
+      "start": 337.515,
+      "end": 345.11
+    },
+    {
+      "line_id": "R71",
+      "start": 345.725,
+      "end": 350.235
+    },
+    {
+      "line_id": "R72",
+      "start": 350.81,
+      "end": 354.105
+    },
+    {
+      "line_id": "R73",
+      "start": 354.51,
+      "end": 356.705
+    },
+    {
+      "line_id": "R74",
+      "start": 357.265,
+      "end": 359.505
+    }
+  ],
+  "parts": [
+    {
+      "line_id": "R1",
+      "part": 1,
+      "start": 0.065,
+      "end": 3.915
+    },
+    {
+      "line_id": "R2",
+      "part": 1,
+      "start": 5.185,
+      "end": 6.925
+    },
+    {
+      "line_id": "R2",
+      "part": 2,
+      "start": 7.315,
+      "end": 8.24
+    },
+    {
+      "line_id": "R2",
+      "part": 3,
+      "start": 8.685,
+      "end": 10.395
+    },
+    {
+      "line_id": "R3",
+      "part": 1,
+      "start": 11.17,
+      "end": 15.415
+    },
+    {
+      "line_id": "R4",
+      "part": 1,
+      "start": 15.84,
+      "end": 21.02
+    },
+    {
+      "line_id": "R5",
+      "part": 1,
+      "start": 21.82,
+      "end": 23.98
+    },
+    {
+      "line_id": "R6",
+      "part": 1,
+      "start": 24.38,
+      "end": 26.805
+    },
+    {
+      "line_id": "R6",
+      "part": 2,
+      "start": 27.245,
+      "end": 29.595
+    },
+    {
+      "line_id": "R28",
+      "part": 1,
+      "start": 30.21,
+      "end": 32.905
+    },
+    {
+      "line_id": "R28",
+      "part": 2,
+      "start": 33.29,
+      "end": 35.565
+    },
+    {
+      "line_id": "R28",
+      "part": 3,
+      "start": 35.885,
+      "end": 38.18
+    },
+    {
+      "line_id": "R28",
+      "part": 4,
+      "start": 38.64,
+      "end": 39.96
+    },
+    {
+      "line_id": "R28",
+      "part": 5,
+      "start": 40.225,
+      "end": 42.45
+    },
+    {
+      "line_id": "R7",
+      "part": 1,
+      "start": 43.06,
+      "end": 44.095
+    },
+    {
+      "line_id": "R7",
+      "part": 2,
+      "start": 44.335,
+      "end": 49.485
+    },
+    {
+      "line_id": "R23",
+      "part": 1,
+      "start": 50.105,
+      "end": 53.11
+    },
+    {
+      "line_id": "R23",
+      "part": 2,
+      "start": 53.585,
+      "end": 55.005
+    },
+    {
+      "line_id": "R29",
+      "part": 1,
+      "start": 55.49,
+      "end": 57.08
+    },
+    {
+      "line_id": "R29",
+      "part": 2,
+      "start": 57.33,
+      "end": 59.26
+    },
+    {
+      "line_id": "R29",
+      "part": 3,
+      "start": 59.695,
+      "end": 62.01
+    },
+    {
+      "line_id": "R24",
+      "part": 1,
+      "start": 62.69,
+      "end": 65.265
+    },
+    {
+      "line_id": "R24",
+      "part": 2,
+      "start": 65.6,
+      "end": 67.275
+    },
+    {
+      "line_id": "R25",
+      "part": 1,
+      "start": 67.93,
+      "end": 70.45
+    },
+    {
+      "line_id": "R26",
+      "part": 1,
+      "start": 70.94,
+      "end": 71.63
+    },
+    {
+      "line_id": "R27",
+      "part": 1,
+      "start": 72.365,
+      "end": 76.04
+    },
+    {
+      "line_id": "R27",
+      "part": 2,
+      "start": 76.385,
+      "end": 78.445
+    },
+    {
+      "line_id": "R30",
+      "part": 1,
+      "start": 78.875,
+      "end": 82.195
+    },
+    {
+      "line_id": "R31",
+      "part": 1,
+      "start": 82.765,
+      "end": 85.875
+    },
+    {
+      "line_id": "R8",
+      "part": 1,
+      "start": 86.655,
+      "end": 89.96
+    },
+    {
+      "line_id": "R32",
+      "part": 1,
+      "start": 90.43,
+      "end": 94.025
+    },
+    {
+      "line_id": "R32",
+      "part": 2,
+      "start": 94.465,
+      "end": 96.225
+    },
+    {
+      "line_id": "R32",
+      "part": 3,
+      "start": 96.61,
+      "end": 100.395
+    },
+    {
+      "line_id": "R33",
+      "part": 1,
+      "start": 100.875,
+      "end": 103.765
+    },
+    {
+      "line_id": "R33",
+      "part": 2,
+      "start": 104.18,
+      "end": 105.985
+    },
+    {
+      "line_id": "R33",
+      "part": 3,
+      "start": 106.38,
+      "end": 109.455
+    },
+    {
+      "line_id": "R9",
+      "part": 1,
+      "start": 110.005,
+      "end": 114.865
+    },
+    {
+      "line_id": "R9",
+      "part": 2,
+      "start": 115.375,
+      "end": 117.705
+    },
+    {
+      "line_id": "R34",
+      "part": 1,
+      "start": 118.48,
+      "end": 123.415
+    },
+    {
+      "line_id": "R34",
+      "part": 2,
+      "start": 123.87,
+      "end": 127.715
+    },
+    {
+      "line_id": "R34",
+      "part": 3,
+      "start": 128.145,
+      "end": 132.045
+    },
+    {
+      "line_id": "R35",
+      "part": 1,
+      "start": 132.255,
+      "end": 135.365
+    },
+    {
+      "line_id": "R35",
+      "part": 2,
+      "start": 135.685,
+      "end": 141.895
+    },
+    {
+      "line_id": "R19",
+      "part": 1,
+      "start": 142.465,
+      "end": 144.145
+    },
+    {
+      "line_id": "R19",
+      "part": 2,
+      "start": 144.425,
+      "end": 149.67
+    },
+    {
+      "line_id": "R19",
+      "part": 3,
+      "start": 149.985,
+      "end": 152.535
+    },
+    {
+      "line_id": "R20",
+      "part": 1,
+      "start": 152.93,
+      "end": 156.675
+    },
+    {
+      "line_id": "R20",
+      "part": 2,
+      "start": 157.005,
+      "end": 159.695
+    },
+    {
+      "line_id": "R37",
+      "part": 1,
+      "start": 160.22,
+      "end": 164.61
+    },
+    {
+      "line_id": "R37",
+      "part": 2,
+      "start": 164.94,
+      "end": 167.62
+    },
+    {
+      "line_id": "R38",
+      "part": 1,
+      "start": 168.165,
+      "end": 171.61
+    },
+    {
+      "line_id": "R38",
+      "part": 2,
+      "start": 171.885,
+      "end": 175.87
+    },
+    {
+      "line_id": "R38",
+      "part": 3,
+      "start": 176.22,
+      "end": 178.535
+    },
+    {
+      "line_id": "R11",
+      "part": 1,
+      "start": 179.07,
+      "end": 182.93
+    },
+    {
+      "line_id": "R11",
+      "part": 2,
+      "start": 183.245,
+      "end": 190.47
+    },
+    {
+      "line_id": "R12",
+      "part": 1,
+      "start": 190.86,
+      "end": 195.3
+    },
+    {
+      "line_id": "R12",
+      "part": 2,
+      "start": 195.62,
+      "end": 196.815
+    },
+    {
+      "line_id": "R43",
+      "part": 1,
+      "start": 197.26,
+      "end": 198.545
+    },
+    {
+      "line_id": "R43",
+      "part": 2,
+      "start": 198.83,
+      "end": 201.305
+    },
+    {
+      "line_id": "R14",
+      "part": 1,
+      "start": 201.73,
+      "end": 204.265
+    },
+    {
+      "line_id": "R14",
+      "part": 2,
+      "start": 204.575,
+      "end": 207.215
+    },
+    {
+      "line_id": "R14",
+      "part": 3,
+      "start": 207.55,
+      "end": 212.47
+    },
+    {
+      "line_id": "R44",
+      "part": 1,
+      "start": 212.86,
+      "end": 216.595
+    },
+    {
+      "line_id": "R44",
+      "part": 2,
+      "start": 216.91,
+      "end": 219.3
+    },
+    {
+      "line_id": "R45",
+      "part": 1,
+      "start": 219.66,
+      "end": 221.995
+    },
+    {
+      "line_id": "R45",
+      "part": 2,
+      "start": 222.27,
+      "end": 227.945
+    },
+    {
+      "line_id": "R39",
+      "part": 1,
+      "start": 228.415,
+      "end": 231.29
+    },
+    {
+      "line_id": "R39",
+      "part": 2,
+      "start": 231.63,
+      "end": 233.56
+    },
+    {
+      "line_id": "R39",
+      "part": 3,
+      "start": 233.9,
+      "end": 234.705
+    },
+    {
+      "line_id": "R17",
+      "part": 1,
+      "start": 235.185,
+      "end": 237.5
+    },
+    {
+      "line_id": "R40",
+      "part": 1,
+      "start": 237.805,
+      "end": 240.815
+    },
+    {
+      "line_id": "R40",
+      "part": 2,
+      "start": 241.135,
+      "end": 243.935
+    },
+    {
+      "line_id": "R40",
+      "part": 3,
+      "start": 244.255,
+      "end": 244.975
+    },
+    {
+      "line_id": "R41",
+      "part": 1,
+      "start": 245.575,
+      "end": 246.62
+    },
+    {
+      "line_id": "R18",
+      "part": 1,
+      "start": 247.06,
+      "end": 249.715
+    },
+    {
+      "line_id": "R18",
+      "part": 2,
+      "start": 250.015,
+      "end": 256.82
+    },
+    {
+      "line_id": "R36",
+      "part": 1,
+      "start": 257.405,
+      "end": 261.535
+    },
+    {
+      "line_id": "R21",
+      "part": 1,
+      "start": 261.725,
+      "end": 267.74
+    },
+    {
+      "line_id": "R42",
+      "part": 1,
+      "start": 268.175,
+      "end": 271.38
+    },
+    {
+      "line_id": "R55",
+      "part": 1,
+      "start": 271.92,
+      "end": 277.94
+    },
+    {
+      "line_id": "R56",
+      "part": 1,
+      "start": 278.39,
+      "end": 284.23
+    },
+    {
+      "line_id": "R57",
+      "part": 1,
+      "start": 284.62,
+      "end": 290.93
+    },
+    {
+      "line_id": "R58",
+      "part": 1,
+      "start": 291.31,
+      "end": 292.91
+    },
+    {
+      "line_id": "R58",
+      "part": 2,
+      "start": 293.245,
+      "end": 294.35
+    },
+    {
+      "line_id": "R59",
+      "part": 1,
+      "start": 294.885,
+      "end": 298.305
+    },
+    {
+      "line_id": "R60",
+      "part": 1,
+      "start": 298.78,
+      "end": 301.23
+    },
+    {
+      "line_id": "R61",
+      "part": 1,
+      "start": 301.61,
+      "end": 302.315
+    },
+    {
+      "line_id": "R62",
+      "part": 1,
+      "start": 302.71,
+      "end": 304.18
+    },
+    {
+      "line_id": "R62",
+      "part": 2,
+      "start": 304.18,
+      "end": 305.735
+    },
+    {
+      "line_id": "R62",
+      "part": 3,
+      "start": 306.115,
+      "end": 309.65
+    },
+    {
+      "line_id": "R63",
+      "part": 1,
+      "start": 310.045,
+      "end": 311.465
+    },
+    {
+      "line_id": "R63",
+      "part": 2,
+      "start": 311.76,
+      "end": 313.755
+    },
+    {
+      "line_id": "R64",
+      "part": 1,
+      "start": 314.185,
+      "end": 317.17
+    },
+    {
+      "line_id": "R65",
+      "part": 1,
+      "start": 317.63,
+      "end": 317.97
+    },
+    {
+      "line_id": "R65",
+      "part": 2,
+      "start": 318.22,
+      "end": 320.97
+    },
+    {
+      "line_id": "R66",
+      "part": 1,
+      "start": 322.79,
+      "end": 326.4
+    },
+    {
+      "line_id": "R67",
+      "part": 1,
+      "start": 326.83,
+      "end": 330.875
+    },
+    {
+      "line_id": "R68",
+      "part": 1,
+      "start": 331.455,
+      "end": 333.635
+    },
+    {
+      "line_id": "R69",
+      "part": 1,
+      "start": 334.05,
+      "end": 336.97
+    },
+    {
+      "line_id": "R70",
+      "part": 1,
+      "start": 337.515,
+      "end": 345.11
+    },
+    {
+      "line_id": "R71",
+      "part": 1,
+      "start": 345.725,
+      "end": 348.315
+    },
+    {
+      "line_id": "R71",
+      "part": 2,
+      "start": 348.67,
+      "end": 350.235
+    },
+    {
+      "line_id": "R72",
+      "part": 1,
+      "start": 350.81,
+      "end": 354.105
+    },
+    {
+      "line_id": "R73",
+      "part": 1,
+      "start": 354.51,
+      "end": 356.705
+    },
+    {
+      "line_id": "R74",
+      "part": 1,
+      "start": 357.265,
+      "end": 359.505
+    }
+  ]
+}

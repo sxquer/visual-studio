@@ -13,7 +13,7 @@ class StudyTest(unittest.TestCase):
         self.assertEqual((root / "story.json").read_bytes(), (examples / "znakomy-golos/story.json").read_bytes())
         path, regenerated = runpy.run_path(str(root / "sync_study.py"))["update"]()
         self.assertEqual(path.read_text(encoding="utf8"), regenerated)
-        self.assertEqual(len(visual.current(root)), 3)
+        self.assertEqual(len(visual.current(root)), visual.stage_number(visual.pipeline(root), "2.3"))
         self.assertEqual({d["kind"] for d in visual.read(root / "derivatives.json")["ideas"]},
                          {"broll", "model", "animation", "type"})
         decisions = {d["idea"]: d["verdict"] for d in visual.read(root / "resonance.json")["decisions"]}

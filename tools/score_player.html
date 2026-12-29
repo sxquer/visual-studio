@@ -1,0 +1,99 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Партитура голоса</title>
+<style>
+:root{--bg:#f6f2e9;--ink:#25231e;--detail:#6b655d;--red:#962f20;--line:#d8d0c0}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1100px;margin:auto;padding:0 4% 60px}h1{font:normal clamp(37px,6vw,68px)/1.14 Georgia,serif;letter-spacing:-.04em;margin:10px 0}
+header{padding:36px 0 24px}.on{width:100%;display:block;height:45px}
+#panel{position:sticky;top:0;background:var(--bg);z-index:3;border-block:1px solid var(--line);padding:10px 0}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+small,time{color:var(--red);font:600 13px/1.4 ui-monospace,monospace;letter-spacing:.06em}
+p{margin:0;color:var(--detail)}button{appearance:none;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit;background:none;border-radius:5px}
+button:focus-visible{outline:3px solid var(--red)}nav button,#ab button{font-size:14px;padding:6px 12px}button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav label{color:var(--detail);font-size:14px;margin-left:auto}input{accent-color:var(--red)}
+.row{display:grid;text-align:left;width:100%;grid-template-columns:72px minmax(0,1fr) 25%;gap:20px;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:20px 10px;align-items:baseline;scroll-margin-top:185px}
+.row:hover{background:#eee8dc}.row[aria-current=true]{background:#f2e3d1;box-shadow:inset 3px 0 var(--red)}
+.row time{display:block}.row i{font:12px system-ui;display:block;color:var(--detail);margin-top:4px}
+.words{font:22px/1.42 Georgia,serif;overflow-wrap:anywhere}.cue{font-size:14px;line-height:1.48;color:var(--detail)}
+mark{background:#f4ded2;color:#8c2d18;border-radius:3px;font:600 14px/1.5 ui-monospace,monospace;padding:3px 4px;vertical-align:2px}
+.plain .cue{display:none}.plain .row{grid-template-columns:72px 1fr}footer{font-size:14px;color:var(--detail);margin-top:25px}
+@media(max-width:650px){header{padding:22px 0 16px}nav button{font-size:13px;padding:6px 8px}nav label{margin-left:0} .row,.plain .row{grid-template-columns:53px minmax(0,1fr);gap:8px;padding:15px 6px}.words{font-size:19px}.cue{grid-column:2}mark{font-size:13px}}
+
+#panel audio[hidden],#ab[hidden]{display:none}
+#ab{display:flex;gap:6px;margin-bottom:7px;align-items:center;color:var(--red);font-size:13px}#ab span{color:var(--detail);margin-left:7px}
+#panel audio:not([hidden]){display:block;width:100%;height:43px}
+.notes{grid-column:2/-1;font-size:15px;color:#574733}
+.notes p{margin-top:6px;color:#514d45}
+@media(max-width:650px){#ab span{display:none}#ab button{font-size:13px}.row{scroll-margin-top:230px}nav{gap:4px}}
+</style>
+<main><header><small>ПАРТИТУРА ГОЛОСА</small><h1></h1><p id="credit"></p></header>
+<section id="panel"><div id="ab"><button id="master">После правок</button><button id="raw">Исходный дубль</button><span>Слушать реплику с начала</span></div>
+<audio hidden id="original" preload="none" src="data:audio/mpeg;base64,%%RAW%%"></audio><audio class="on" id="track" controls preload="metadata" src="data:audio/mpeg;base64,%%TRACK%%"></audio>
+<nav aria-label="Вид текста"><button>Партитура</button><button>Только с тегами</button><button>Чистый текст</button><button>Замечания</button><label><input id="follow" type="checkbox" checked> Следить за голосом</label></nav></section>
+<div id="rows"></div><footer>Нажмите на реплику, чтобы услышать её с начала. Фильтр меняет только вид текста. Теги показывают задание диктору. Реальные паузы отражены в звуке.</footer></main>
+<script>
+const score=%%SCORE%%
+const q=s=>document.querySelector(s), list=q('#rows')
+const tracks=[q('#original'),q('#track')]
+let version=1,track=tracks[version],mode=0
+const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
+document.title=q('h1').textContent=score.title
+const tags=/\[[^\]]+\]/g, rows=score.rows
+q('#credit').textContent=[score.voice,score.model.replace('elevenlabs_', 'ElevenLabs '),clock(Math.round(score.seconds[version])),rows.length+' реплик',rows.reduce((n,r)=>n+(r.text.match(tags)||[]).length,0)+' тегов'].join('   ·   ')
+function el(parent,tag,cls,text=''){const child=document.createElement(tag);child.className=cls;child.textContent=text;parent.append(child);return child}
+let index=-2,buttons=[]
+function update(){
+ let at=rows.findLastIndex(r=>r.times[version]<=track.currentTime+.015)
+ if(index===at)return
+ index=at
+ buttons.forEach((el,i)=>el&&el.setAttribute('aria-current',i===index))
+ const b=buttons[at]
+ if(!b||!q('#follow').checked||track.paused)return
+ const box=b.getBoundingClientRect()
+ if(box.top<q('#panel').getBoundingClientRect().bottom||box.bottom>innerHeight-30)b.scrollIntoView({block:'center'})
+}
+function draw(nextMode){
+ mode=nextMode
+ list.replaceChildren();list.className=mode===2?'plain':''
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ buttons=rows.map((r,i)=>{
+   if(mode===1&&!r.text.match(tags)||mode===3&&!r.gaps.length&&!r.review)return null
+   const b=el(list,'button','row'), t=el(b,'time','',clock(r.times[version]))
+   el(t,'i','',r.line_id)
+   const words=el(b,'span','words')
+   if(mode===2)words.textContent=r.clean
+   else r.text.split(/(\[[^\]]+\])/).forEach(s=>s.startsWith('[')?el(words,'mark','',s):words.append(s))
+   el(b,'span','cue',r.direction)
+   if(mode===3){
+    const note=el(b,'div','notes')
+    if(r.review){
+      el(note,'p','',r.review.before)
+      el(note,'p','',r.review.action+' '+r.review.after)
+    }
+    r.gaps.forEach(g=>el(note,'p','',g.before.toFixed(2).replace('.',',')+' → '+g.after.toFixed(2).replace('.',',')+' с · '+g.reason))
+   }
+   b.onclick=()=>startAt(i)
+   return b
+ })
+ index=-2;update()
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>draw(i))
+function startAt(i){
+  track.currentTime=Math.max(0,rows[i].times[version]-.08)
+  track.play().catch(()=>{})
+}
+function choose(n){
+  const i=Math.max(index,0), playing=!track.paused, skip=track.currentTime>0
+  track.pause()
+  version=n;track=tracks[n]
+  tracks.forEach((t,k)=>{t.hidden=k!==n;t.controls=k===n})
+  q('#master').setAttribute('aria-pressed',n===1);q('#raw').setAttribute('aria-pressed',n===0)
+  q('#credit').textContent=score.voice+' · '+score.model.replace('elevenlabs_', 'ElevenLabs ')+' · '+clock(Math.round(score.seconds[n]))+' · '+rows.length+' реплик · '+rows.reduce((n,r)=>n+(r.text.match(tags)||[]).length,0)+' тегов'
+  draw(mode)
+  if(skip||playing)startAt(i)
+}
+q('#ab').hidden=!score.polished
+q('#master').onclick=()=>choose(1);q('#raw').onclick=()=>choose(0)
+tracks.forEach(t=>{t.ontimeupdate=t.onseeked=()=>{if(t===track)update()}})
+choose(1)
+</script></html>

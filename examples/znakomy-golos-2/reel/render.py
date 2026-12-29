@@ -1,17 +1,18 @@
-import hashlib
 import json
-import math
+import os
 import subprocess
 import sys
 import time
-import wave
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+os.chdir(Path(__file__).resolve().parent)
+from master import (
+    F, at, audio, checked_performance, digest, drum_timing, end, fr, frames, render_id,
+    sheet_timing, st, take, times,
+)
 from scenes import (
-    VO,
-    F,
     H,
     Image,
     ImageDraw,
@@ -21,7 +22,6 @@ from scenes import (
     cv,
     ease,
     intro,
-    mix,
     patent_scene,
     proof,
     scan,
@@ -35,31 +35,9 @@ D = Path("clips")
 D.mkdir(exist_ok=True)
 
 
-def read(s):
-    return json.loads((VO / (s + ".json")).read_text())
-
-
-times = read("timings")
-parts = read("parts")
-T = {int(r["line_id"][1:]): r for r in times}
-P = {(int(r["line_id"][1:]), r["part"] - 1): r for r in parts}
-
-
-def st(n):
-    return T[n]["start"]
-
-
-def end(n):
-    return T[n]["end"]
-
-
-def at(n, i, p=0):
-    h = P[(n, i)]
-    return mix(h["start"], h["end"], p)
-
-
-def fr(x):
-    return round(x * F)
+passport_id = render_id(take)
+sheet = sheet_timing()
+drum = drum_timing()
 
 
 @dataclass
@@ -79,7 +57,7 @@ class Cut:
         return st(n) - self.lo / F
 
     def part(self, n, i, p=None):
-        return at(n, i) - self.lo / F
+        return at(n, i, 0 if p is None else p) - self.lo / F
 
 
 def cut(code, fn, a, b, cue, t):
@@ -87,26 +65,26 @@ def cut(code, fn, a, b, cue, t):
     return Cut(code, fn, fr(a), fr(b), cue, fr(t))
 
 
-with wave.open(str(VO / ("voice-checked.wav")), "rb") as w:
-    frames = math.ceil(w.getnframes() / w.getframerate() * F)
 anchors = [
     cut("A1", intro, 0.17, end(2) + 0.3, 2, at(2, 1, 0.62)),
     cut("A2", contract, st(6) - 0.24, end(28) + 0.42, 28, at(28, 3, 0.25)),
     cut("A3", patent_scene, st(8) - 0.26, st(32), 8, at(8, 0, 0.51)),
-    cut("A4", "drum", st(32), end(33) + 0.49, 33, at(33, 0, 0.67)),
+    cut("A4", "drum", drum["first_frame"] / F, (drum["first_frame"] + drum["frames"]) / F,
+        33, at(33, 0, 0.67)),
     cut("A5", sheet_scene, st(34) - 0.35, at(34, 2) - 0.15, 34, at(34, 1, 0.1)),
     cut("A6", book, at(38, 1) - 0.28, st(11) - 0.3, 38, at(38, 1, 0.93)),
     cut("A7", scan, st(11) - 0.3, end(11) + 0.78, 11, at(11, 1, 0.77)),
     cut("A8", speed, max(st(14), end(14) - 2.58), end(45) + 0.37, 44, at(44, 0, 0.46)),
     cut("A9", proof, st(40) - 0.51, at(18, 1) - 0.32, 41, st(41) + 0.1),
-    cut("A10", "sheet", st(72) - 0.53, end(74) + 1.58, 73, at(73, 0, 0.34)),
+    cut("A10", "sheet", sheet["first"] / F, sheet["cut_before"] / F,
+        73, st(73) + take["extra_sheet_offset"]),
 ]
 gaps = []
 pos = 0
 for a in anchors:
     if pos < a.lo:
         gaps.append((pos, a.lo))
-    assert pos <= a.lo < a.hi <= frames
+    assert pos <= a.lo <= a.key < a.hi <= frames, a.id
     pos = a.hi
 if pos < frames:
     gaps.append((pos, frames))
@@ -233,9 +211,14 @@ def render(a):
     if not callable(a.fn):
         srcfile = Path(a.fn) / "shot.mp4"
         assert srcfile.is_file(), srcfile
+        path, expected = ("timing.json", drum) if a.id == "A4" else ("shot.json", sheet)
+        if json.loads((srcfile.parent / path).read_text()) != expected:
+            raise ValueError(f"{a.id} пересоберите под текущую запись")
         cap = cv.VideoCapture(str(srcfile))
-        assert abs(cap.get(7) - n) <= 1, (a.id, n, cap.get(7))
+        assert (cap.get(7), cap.get(3), cap.get(4), cap.get(5)) == (n, W, H, F), a.id
     name = a.id + ".mp4"
+    stamp = D / (a.id + ".passport")
+    stamp.unlink(missing_ok=True)
     with subprocess.Popen(encode(name, n), stdin=subprocess.PIPE) as proc:
         for j in range(n):
             im = get(a, j, cap)
@@ -244,6 +227,7 @@ def render(a):
         assert proc.wait() == 0
     if cap:
         cap.release()
+    stamp.write_text(passport_id)
     print("rendered", a.id, n, round(time.time() - t0, 1), flush=True)
 
 
@@ -262,11 +246,25 @@ def bl(a, b):
 
 
 def assemble():
+    if render_id(checked_performance()) != passport_id:
+        raise ValueError("Мастер изменился во время работы")
+    for a in anchors:
+        stamp = D / (a.id + ".passport")
+        if not stamp.exists() or stamp.read_text() != passport_id:
+            raise ValueError(f"Пересоберите {a.id} по текущему паспорту")
     todo = [(a.lo, a.id + ".mp4") for a in anchors]
     with ThreadPoolExecutor(max_workers=3) as pool:
         for pair, fn in zip(gaps, pool.map(lambda g: bl(*g), gaps)):
             todo.append((pair[0], fn))
-    (D / "cuts.txt").write_text("".join(f"file '{f}'\n" for _, f in sorted(todo)))
+    # Назначаем длительности по общей шкале кадров, чтобы округление MP4 не
+    # накапливалось на стыках. FFmpeg читает duration в микросекундах.
+    cuts = sorted(todo)
+    starts = [round(lo * 1_000_000 / F) for lo, _ in cuts]
+    starts.append(round(frames * 1_000_000 / F))
+    (D / "cuts.txt").write_text("".join(
+        f"file '{name}'\nduration {(starts[i+1]-starts[i])/1_000_000:.6f}\n"
+        for i, (_, name) in enumerate(cuts)
+    ))
     content = ";FFMETADATA1\ntitle=Знакомый голос   •   Опорные сцены   /   8.2\n"
     for a, row in zip(anchors, json.loads(Path("notes.json").read_text())):
         content += f"[CHAPTER]\nTIMEBASE=1/24\nSTART={a.lo}\nEND={a.hi}\ntitle={row['title']}\n"
@@ -284,7 +282,7 @@ def assemble():
             "-i",
             "clips/cuts.txt",
             "-i",
-            str(VO / "voice-checked.wav"),
+            str(audio),
             "-i",
             "chapters.txt",
             "-map",
@@ -309,26 +307,31 @@ def assemble():
             str(frames / F),
             "-movflags",
             "+faststart",
-            "anchors.mp4",
+            "anchors.temp.mp4",
         ],
         check=True,
     )
+    Path("anchors.temp.mp4").replace("anchors.mp4")
+    (D / "assembled.passport").write_text(passport_id)
 
 
 def manifest():
+    if (D / "assembled.passport").read_text() != passport_id:
+        raise ValueError("Соберите ролик с новой озвучкой")
     notes = json.loads(Path("notes.json").read_text())
     assert len(notes) == len(anchors)
     for a, obj in zip(anchors, notes):
         obj.update(id=a.id, start=a.lo, end=a.hi, reveal=a.key, cue="R" + str(a.cue))
     data = dict(
-        revision="e3441e4325de2982",
+        revision=take["revision"],
+        narration_sha256=take["sha256"],
         fps=F,
         frames=frames,
         width=W,
         height=H,
-        sha256=hashlib.sha256(Path("anchors.mp4").read_bytes()).hexdigest(),
+        sha256=digest(Path("anchors.mp4")),
         voice=Path("voice_label.txt").read_text().strip(),
-        timings=[{k: r[k] for k in ("line_id", "start", "end")} for r in times],
+        timings=times,
         anchors=notes,
         gaps=gaps,
     )
