@@ -63,6 +63,15 @@ function select(i){
  row('Что видит зритель',s.image);row('Что добавляет кадр',s.intent);row('Изменение',s.change);row('Переход',s.transition);
  const more=make(p,'details','');make(more,'summary','Доступность и ограничения');
  for(const [label,text] of [['Без слуха',a.visible],['Помета',a.cue],['Замысел звука',s.sound],['Исключить',s.avoid]])if(text){make(more,'small',label);make(more,'p',text)}
+ const credits=[s.id,...s.lines].filter(key=>d.lettering[key]);
+ if(credits.length){
+  const note=make(p,'details','');make(note,'summary','Зачем текст в кадре');
+  const seen=new Set();
+  for(const k of credits){const r=d.lettering[k];if(seen.has(r.loss))continue;seen.add(r.loss);
+   make(note,'small',k);make(note,'p',r.loss);
+   if(r.why_cc_insufficient)make(note,'p',r.why_cc_insufficient);
+  }
+ }
  for(const eid of s.sources){let b=make(p,'button',eid+' ↗');b.onclick=()=>{tab('sources');$(eid).scrollIntoView({block:'center'});$(eid).focus({preventScroll:true})}}
  const rail=$('rail');Array.from(rail.children).forEach((b,j)=>b.setAttribute('aria-current',String(j===n)));
  let active=rail.children[n];rail.scrollLeft=active.offsetLeft-rail.children[0].offsetLeft-rail.clientWidth/2+active.clientWidth/2;

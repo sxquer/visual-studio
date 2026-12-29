@@ -130,6 +130,23 @@ class StudioTest(unittest.TestCase):
         self.assertEqual(v.cell("=A1"), "'=A1")
         self.assertNotIn("withhold", (out / "view.html").read_text(encoding="utf8"))
 
+    def test_text_needs_reason_and_exception(self):
+        path = self.pr / "frames/S01.svg"
+        path.write_text(path.read_text().replace("</svg>", "<text>ПРИВЕТ</text></svg>"))
+        with self.assertRaises(ValueError):
+            v.load(self.pr)
+        data = dict(S01=dict(text=["ПРИВЕТ"], purpose="prop", loss="Улика"))
+        p = self.pr / "lettering.json"
+        v.save(p, data)
+        with self.assertRaises(ValueError):
+            v.load(self.pr)
+        data["S01"].update(purpose="exception", why_cc_insufficient="Сравнить два написания")
+        v.save(p, data)
+        v.load(self.pr)
+        path.write_text(path.read_text().replace("ПРИВЕТ", "Пока"))
+        with self.assertRaises(ValueError):
+            v.load(self.pr)
+
     def test_episode(self):
         path = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"
         data = v.load(path)

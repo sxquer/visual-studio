@@ -142,6 +142,37 @@ def get_frames(root, shots, folder="frames"):
     return ordered
 
 
+def inscriptions(frames, steps):
+    result = {}
+    for key, uri in {**frames, **steps}.items():
+        svg = ElementTree.fromstring(base64.b64decode(uri.split(",", 1)[1]))
+        labels = [" ".join("".join(t.itertext()).split()) for t in svg.iter("{http://www.w3.org/2000/svg}text")]
+        if labels:
+            result[key] = list(dict.fromkeys(labels))
+    return result
+
+
+def check_lettering(root, frames, steps, lines):
+    def normalized(text):
+        return " ".join(re.findall(r"\w+", text.casefold()))
+    spoken = {normalized(row["text"]) for row in lines.values()} - {""}
+    actual = inscriptions(frames, steps)
+    path = root / "lettering.json"
+    ledger = read(path) if path.exists() else {}
+    require(actual.keys() == ledger.keys(), "Нужны основания для каждой надписи в lettering.json")
+    for key, labels in actual.items():
+        record = ledger[key]
+        words(record, ["purpose", "loss"], key)
+        require(record["text"] == labels, f"Изменились надписи {key}")
+        require(record["purpose"] in {"orientation","comparison","evidence","prop","exception"},
+                f"Неизвестная функция текста {key}")
+        if any(normalized(label) in spoken for label in labels):
+            require(record["purpose"] == "exception", f"Повтор реплики в кадре {key}. Уберите или объясните исключение")
+        if record["purpose"] == "exception":
+            words(record, ["why_cc_insufficient"], key)
+    return ledger
+
+
 def load(root, stop=6):
     story = read(root / "story.json")
     scenes, lines = check_story(story)
@@ -207,6 +238,7 @@ def load(root, stop=6):
     frames = get_frames(root, shots)
     require(list(frames) == list(shots), "В немой версии нужны эскизы всех планов")
     steps = get_frames(root, lines, "steps") if (root / "steps").is_dir() else {}
+    lettering = check_lettering(root, frames, steps, lines)
     if stop >= 7:
         review = read(root / "review.json")
         words(review, ["method", "retelling", "result", "limits"], "Независимая проверка")
@@ -219,7 +251,7 @@ def load(root, stop=6):
     if stop >= 8:
         require(review["result"] == "pass", "Сначала устраните сбой, затем новое независимое чтение")
         require((root / "handover.md").read_text(encoding="utf8").strip(), "Нет заявки продакшену")
-    return dict(story=story, plan=plan, treatment=treatment, evidence=evidence, beats=beats,
+    return dict(story=story, plan=plan, treatment=treatment, evidence=evidence, beats=beats, lettering=lettering,
                 silent=silent, frames=frames, steps=steps, labels=KINDS)
 
 
@@ -229,7 +261,7 @@ STAGES = [
     ("visual_author", ["concept.md"]),
     ("shot_director", ["plan.json"]),
     ("access_editor", ["silent.json"]),
-    ("board_artist", ["frames/*.svg", "steps/*.svg"]),
+    ("board_artist", ["frames/*.svg", "steps/*.svg", "lettering.json"]),
     ("first_viewer", ["review.json"]),
     ("production_editor", ["handover.md"]),
 ]
