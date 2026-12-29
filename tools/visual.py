@@ -102,7 +102,7 @@ def init(path, root, title=None):
         save(root / "story.json", story)
         (root / "original.txt").write_bytes(path.read_bytes())
     ref = dict(revision=story["revision"], story_sha256=sha((root / "story.json").read_bytes()))
-    save(root / "stages.json", dict(workflow=2, accepted=[]))
+    save(root / "stages.json", dict(workflow=3, accepted=[]))
     save(root / "evidence.json", {**ref, "sources": [], "reviews": []})
     (root / "concept.md").write_text("", encoding="utf8")
     rows = []
@@ -174,6 +174,14 @@ def check_lettering(root, frames, steps, lines):
     return ledger
 
 
+def anchor_tools():
+    if __package__:
+        from . import anchors
+    else:
+        import anchors
+    return anchors
+
+
 def load(root, stop=None):
     stages = pipeline(root)
     board = board_stage(stages)
@@ -204,7 +212,7 @@ def load(root, stop=None):
         if entry["rights"] == "cleared":
             words(entry, ["permission"], eid)
     pair = {}
-    if stages is STAGES:
+    if stages is not LEGACY_STAGES:
         if __package__:
             from . import materials
         else:
@@ -214,6 +222,11 @@ def load(root, stop=None):
             pair = materials.check_pair(root, story, lines, sources)
     if target in ("archivist", "material_director"):
         return
+    anchor_data = {}
+    if stages is STAGES:
+        anchor_data["anchors"] = anchor_tools().check_anchors(root, story, lines, sources, pair)
+        if target == "anchor_director":
+            return
     beats = read(root / "beats.json")["beats"]
     require(list(index(beats, "id", "B")) == list(scenes), "Проверьте порядок сцен в beats")
     for row in beats:
@@ -274,12 +287,13 @@ def load(root, stop=None):
         require(review["result"] == "pass", "Сначала устраните сбой, затем новое независимое чтение")
         require((root / "handover.md").read_text(encoding="utf8").strip(), "Нет заявки продакшену")
     return dict(story=story, plan=plan, treatment=treatment, evidence=evidence, beats=beats, lettering=lettering,
-                silent=silent, frames=frames, steps=steps, labels=KINDS, **pair)
+                silent=silent, frames=frames, steps=steps, labels=KINDS, **pair, **anchor_data)
 
 
 STAGES = [
     ("archivist", ["story.json", "original.txt", "evidence.json"]),
     ("material_director", ["resonance.json", "derivatives.json"]),
+    ("anchor_director", ["anchors.json"]),
     ("silent_dramaturg", ["beats.json"]),
     ("visual_author", ["concept.md"]),
     ("shot_director", ["plan.json"]),
@@ -288,27 +302,29 @@ STAGES = [
     ("first_viewer", ["review.json"]),
     ("production_editor", ["handover.md"]),
 ]
-LEGACY_STAGES = [step for step in STAGES if step[0] != "material_director"]
+V2_STAGES = [step for step in STAGES if step[0] != "anchor_director"]
+LEGACY_STAGES = [step for step in V2_STAGES if step[0] != "material_director"]
 
 
 def pipeline(root):
-    # Старые проекты уже имеют подписи без номера версии. Отсутствие файлов
-    # с идеями или самого журнала никогда не переключает новый проект на старый.
+    # Только существующий журнал может задать прежний порядок этапов.
     journal = root / "stages.json"
     if journal.is_file():
         log = read(journal)
         if "workflow" not in log and log["accepted"]:
             return LEGACY_STAGES
-        require(log.get("workflow", 2) == 2, "Неизвестная версия порядка этапов")
+        if log.get("workflow") == 2:
+            return V2_STAGES
+        require(log.get("workflow", 3) == 3, "Неизвестная версия порядка этапов")
     return STAGES
 
 
 def label(stages, n):
-    return f"2.{n}" if stages is STAGES else str(n)
+    return str(n) if stages is LEGACY_STAGES else f"2.{n}"
 
 
 def participants(stages, agent):
-    if stages is STAGES:
+    if stages is not LEGACY_STAGES:
         if agent == "archivist":
             return "archivist + document_researcher, object_researcher, witness_researcher"
         if agent == "material_director":
@@ -365,8 +381,12 @@ def accept(root, n, note):
     require(1 <= n <= len(stages) and n <= len(valid)+1, "Сначала завершите предыдущий этап")
     require(note.strip(), "Нужно основание для передачи")
     load(root, n)
-    record = dict(agent=stages[n-1][0], note=note, snapshot=snapshot(root, n))
-    log = {"workflow": 2} if stages is STAGES else {}
+    agent = stages[n-1][0]
+    if agent == "anchor_director":
+        # Видео смотрят локально при приёмке. Подпись должна переноситься без него.
+        anchor_tools().check_video(root)
+    record = dict(agent=agent, note=note, snapshot=snapshot(root, n))
+    log = {} if stages is LEGACY_STAGES else {"workflow": 2 if stages is V2_STAGES else 3}
     save(root / "stages.json", {**log, "accepted": valid[:n-1]+[record]})
     print(f'{label(stages, n)} · {record["agent"]} · {record["snapshot"][:12]}')
 
@@ -464,7 +484,7 @@ def main():
         sub.add_argument("root", type=Path)
         if name in ("accept", "check"):
             sub.add_argument("stage", nargs="?" if name == "check" else None,
-                             help="2.1–2.9 или 1–9. У прежних проектов 1–8")
+                             help="2.1–2.10 или 1–10. Для workflow 2 до 2.9, у первых проектов 1–8")
         if name == "accept":
             sub.add_argument("--note", required=True)
         if name in ("preview", "pack"):

@@ -1,0 +1,20 @@
+# Выходные файлы тестового монтажа
+/clips/
+/anchors.json
+/study.jpg
+/chapters.txt
+*.rgba
+*.png
+*.jpg
+*.pt
+*.log
+*/scratch/
+/drum/studio
+/drum/check.json
+/drum/shot.sha256
+/sheet/sheet
+/sheet/preview.json
+/voice/*
+!/voice/*.py
+!/voice/README.md
+!/voice/setup.sh

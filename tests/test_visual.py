@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from tools import visual as v
 
 
@@ -20,6 +21,11 @@ class StudioTest(unittest.TestCase):
         cm.__enter__()
         self.addCleanup(cm.__exit__, None, None, None)
         v.init(self.src, self.pr)
+        module = patch.object(v, "anchor_tools")
+        self.anchors = module.start().return_value
+        self.addCleanup(module.stop)
+        self.anchors.check_anchors.side_effect = lambda root, *_: v.read(root / "anchors.json")
+        self.anchors.check_video.side_effect = lambda root: (root / "anchors.mp4").read_bytes()
         self.update()
 
     def update(self):
@@ -38,6 +44,8 @@ class StudioTest(unittest.TestCase):
         v.save(self.pr / "derivatives.json", dict(ideas=[idea]))
         v.save(self.pr / "resonance.json", dict(threads=[thread], decisions=[decision],
                reviewed_sha256=v.sha((self.pr / "derivatives.json").read_bytes())))
+        v.save(self.pr / "anchors.json", dict(test="Видимый отклик"))
+        (self.pr / "anchors.mp4").write_bytes(b"local-video-only")
         p = self.pr / "plan.json"
         plan = v.read(p)
         plan["concept"] = "Зов"
@@ -54,13 +62,14 @@ class StudioTest(unittest.TestCase):
         v.save(self.pr / "silent.json", dict(shots=silent))
         (self.pr / "concept.md").write_text("Выбор", encoding="utf8")
 
-    def accept(self, through=7):
+    def accept(self, through=8):
         for n in range(1, through+1):
             v.accept(self.pr, n, "Проверено")
 
     def review(self, result):
         v.save(self.pr / "review.json", dict(method="С титрами", retelling="Позвали",
-               result=result, limits="Агент", findings=[], sample=v.snapshot(self.pr, 7)))
+               result=result, limits="Агент", findings=[],
+               sample=v.snapshot(self.pr, v.board_stage(v.pipeline(self.pr)))))
         (self.pr / "handover.md").write_text("Снять", encoding="utf8")
 
     def test_preserve_and_escape(self):
@@ -80,11 +89,11 @@ class StudioTest(unittest.TestCase):
     def test_invalidate_from_first_change(self):
         self.accept()
         (self.pr / "concept.md").write_text("Другая идея", encoding="utf8")
-        self.assertEqual(len(v.current(self.pr)), 3)
+        self.assertEqual(len(v.current(self.pr)), 4)
         with self.assertRaises(ValueError):
             v.build(self.pr, self.work / "old")
-        v.accept(self.pr, 4, "Заново")
-        self.assertEqual(len(v.current(self.pr)), 4)
+        v.accept(self.pr, 5, "Заново")
+        self.assertEqual(len(v.current(self.pr)), 5)
 
     def test_pair_stage_cli(self):
         def run(*args):
@@ -92,15 +101,19 @@ class StudioTest(unittest.TestCase):
                                   capture_output=True, text=True, check=True).stdout
         status = run("status")
         self.assertIn("2.1 archivist + document_researcher, object_researcher, witness_researcher ←", status)
-        self.assertIn("2.9 production_editor", status)
+        self.assertIn("2.4 silent_dramaturg", status)
+        self.assertIn("2.8 board_artist", status)
+        self.assertIn("2.9 first_viewer", status)
+        self.assertIn("2.10 production_editor", status)
         run("accept", "1", "--note", "Проверено")
         self.assertIn("2.2 material_director + resonance_editor ←", run("status"))
         run("check", "2.2")
         run("accept", "2.2", "--note", "Проверено")
-        self.assertIn("2.3 silent_dramaturg ←", run("status"))
-        self.assertIn("2.7", run("check"))
+        self.assertIn("2.3 anchor_director ←", run("status"))
+        self.assertEqual(v.stage_number(v.pipeline(self.pr), None), 8)
+        self.assertEqual(v.stage_number(v.pipeline(self.pr), "2.10"), 10)
         with self.assertRaises(subprocess.CalledProcessError):
-            run("check", "2.10")
+            run("check", "2.11")
 
     def test_ideas_must_be_reread_before_acceptance(self):
         self.accept(through=1)
@@ -123,7 +136,7 @@ class StudioTest(unittest.TestCase):
                 path.write_bytes(original + b" ")
                 self.assertEqual(len(v.current(self.pr)), 1)
                 with self.assertRaises(ValueError):
-                    v.load(self.pr, 8)
+                    v.load(self.pr, 9)
                 path.unlink()
                 self.assertEqual(len(v.current(self.pr)), 1)
                 with self.assertRaises(OSError):
@@ -131,7 +144,7 @@ class StudioTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     v.accept(self.pr, 3, "Рано")
                 path.write_bytes(original)
-        self.assertEqual(len(v.current(self.pr)), 7)
+        self.assertEqual(len(v.current(self.pr)), 8)
 
     def test_missing_journal_cannot_skip_pair(self):
         self.accept(through=2)
@@ -141,7 +154,73 @@ class StudioTest(unittest.TestCase):
         v.accept(self.pr, 1, "Проверено")
         with self.assertRaises(OSError):
             v.accept(self.pr, 2, "Первый этап пройден")
-        self.assertEqual(v.read(self.pr / "stages.json")["workflow"], 2)
+        self.assertEqual(v.read(self.pr / "stages.json")["workflow"], 3)
+
+    def test_anchor_review_before_dramaturg(self):
+        self.assertEqual(v.read(self.pr / "stages.json"), dict(workflow=3, accepted=[]))
+        self.accept(through=2)
+        self.anchors.check_anchors.assert_not_called()
+        (self.pr / "beats.json").unlink()
+        (self.pr / "anchors.mp4").unlink()
+        v.load(self.pr, 3)
+        story = v.read(self.pr / "story.json")
+        lines = {r["line_id"]: r for r in story["lines"]}
+        pair = {key: v.read(self.pr / (key + ".json")) for key in ("resonance", "derivatives")}
+        self.anchors.check_anchors.assert_called_once_with(self.pr, story, lines, {}, pair)
+        self.anchors.check_video.assert_not_called()
+        with self.assertRaises(FileNotFoundError):
+            v.accept(self.pr, 3, "Нет видео")
+        self.assertEqual(len(v.current(self.pr)), 2)
+        with self.assertRaises(ValueError):
+            v.accept(self.pr, 4, "Рано")
+        (self.pr / "anchors.mp4").write_bytes(b"local-video-only")
+        v.accept(self.pr, 3, "Просмотрено")
+        with self.assertRaises(FileNotFoundError):
+            v.load(self.pr, 4)
+
+    def test_anchor_json_alone_retains_approval(self):
+        self.accept(through=3)
+        (self.pr / "anchors.mp4").unlink()
+        for n in range(4, 9):
+            v.accept(self.pr, n, "Проверено")
+        self.review("pass")
+        v.accept(self.pr, 9, "Прочитано")
+        v.accept(self.pr, 10, "Передать")
+        self.assertEqual(len(v.current(self.pr)), 10)
+        v.build(self.pr, self.work / "portable", True)
+        self.anchors.check_video.assert_called_once_with(self.pr)
+        path = self.pr / "anchors.json"
+        path.write_bytes(path.read_bytes() + b" ")
+        self.assertEqual(len(v.current(self.pr)), 2)
+        with self.assertRaisesRegex(ValueError, "предыдущую версию"):
+            v.load(self.pr, 9)
+        path.unlink()
+        self.assertEqual(len(v.current(self.pr)), 2)
+        with self.assertRaises(FileNotFoundError):
+            v.accept(self.pr, 3, "Нет карты")
+
+    def test_v2_keeps_nine_approvals_and_upgrades_only_common_prefix(self):
+        journal = self.pr / "stages.json"
+        v.save(journal, dict(workflow=2, accepted=[]))
+        (self.pr / "anchors.json").unlink()
+        (self.pr / "anchors.mp4").unlink()
+        self.accept(through=7)
+        self.review("pass")
+        v.accept(self.pr, 8, "Прочитано")
+        v.accept(self.pr, 9, "Передать")
+        self.assertEqual(v.read(journal)["workflow"], 2)
+        self.assertEqual(len(v.current(self.pr)), 9)
+        self.assertEqual(v.stage_number(v.pipeline(self.pr), "2.9"), 9)
+        out = self.work / "v2"
+        v.build(self.pr, out, True)
+        package = v.read(out / "package.json")
+        self.assertIn("derivatives", package)
+        self.assertNotIn("anchors", package)
+        self.anchors.check_anchors.assert_not_called()
+        self.anchors.check_video.assert_not_called()
+        records = v.current(self.pr)
+        v.save(journal, dict(workflow=3, accepted=records))
+        self.assertEqual(v.current(self.pr), records[:2])
 
     def test_outdated_source(self):
         path = self.pr / "story.json"
@@ -181,35 +260,35 @@ class StudioTest(unittest.TestCase):
     def test_no_premature_release(self):
         self.accept()
         self.review("revise")
-        v.accept(self.pr, 8, "Есть сбой")
+        v.accept(self.pr, 9, "Есть сбой")
         with self.assertRaises(ValueError):
-            v.accept(self.pr, 9, "Передать")
+            v.accept(self.pr, 10, "Передать")
 
     def test_outdated_review(self):
         self.accept()
         self.review("pass")
         (self.pr / "frames/S01.svg").write_bytes((self.pr / "frames/S01.svg").read_bytes()+b"\n")
         with self.assertRaises(ValueError):
-            v.load(self.pr, 8)
+            v.load(self.pr, 9)
 
-    def test_review_can_return_to_pair_and_board(self):
+    def test_review_can_return_to_pair_anchors_and_board(self):
         self.review("revise")
         path = self.pr / "review.json"
         data = v.read(path)
         data["findings"] = [dict(shot="S01", observation="Сбой", action="Уточнить", return_to=n)
-                            for n in [2, 7]]
+                            for n in [2, 3, 8]]
         v.save(path, data)
-        v.load(self.pr, 8)
-        data["findings"][0]["return_to"] = 8
+        v.load(self.pr, 9)
+        data["findings"][0]["return_to"] = 9
         v.save(path, data)
         with self.assertRaises(ValueError):
-            v.load(self.pr, 8)
+            v.load(self.pr, 9)
 
     def test_full(self):
         self.accept()
         self.review("pass")
-        v.accept(self.pr, 8, "Прочитано")
-        v.accept(self.pr, 9, "Передать")
+        v.accept(self.pr, 9, "Прочитано")
+        v.accept(self.pr, 10, "Передать")
         out = self.work / "out"
         v.build(self.pr, out, True)
         self.assertEqual({x.name for x in out.iterdir()}, {"package.json","shots.csv","view.html","index.html"})
@@ -217,9 +296,13 @@ class StudioTest(unittest.TestCase):
         view = (out / "view.html").read_text(encoding="utf8")
         self.assertNotIn("withhold", view)
         package = v.read(out / "package.json")
-        for key in ("resonance", "derivatives"):
+        for key in ("resonance", "derivatives", "anchors"):
             self.assertEqual(package[key], v.read(self.pr / (key + ".json")))
             self.assertNotIn(key, view)
+        desk = (out / "index.html").read_text(encoding="utf8")
+        self.assertIn("Видимый отклик", desk)
+        self.assertNotIn("Видимый отклик", view)
+        self.assertNotIn("local-video-only", desk)
         self.assertNotIn("Взгляд", view)
         self.assertNotIn("Кто-то рядом", view)
 
@@ -253,7 +336,7 @@ class StudioTest(unittest.TestCase):
     def test_checkpoints_survive_incomplete_redraw(self):
         self.accept()
         (self.pr / "frames/S01.svg").unlink()
-        self.assertEqual(len(v.current(self.pr)), 6)
+        self.assertEqual(len(v.current(self.pr)), 7)
 
     def test_legacy_project_keeps_approvals(self):
         root = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"

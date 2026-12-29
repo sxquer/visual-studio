@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Опорные сцены · Просмотр</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f5e9d2;--gold:#fac989;--line:#383934;--sub:#b9b9b2}
+body{background:#161715;color:var(--paper);font:16px/1.48 system-ui,-apple-system,sans-serif;margin:0}
+main{max-width:1540px;padding:24px 4vw 45px;margin:auto}
+header,.switch,.toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,footer{color:var(--sub);font-size:14px}header{padding-bottom:18px;border-bottom:1px solid var(--line)}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font:normal clamp(37px,4.8vw,74px)/1 Georgia,serif;letter-spacing:-.035em}
+h2{font:normal 30px/1.2 Georgia,serif;margin-bottom:12px}a{color:var(--gold)}
+.tag{font:600 12px/1.4 ui-monospace,monospace;color:var(--gold);letter-spacing:.1em;text-transform:uppercase}
+.switch{margin:24px 0}
+section{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(300px,1fr);gap:30px}
+video{display:block;width:100%;aspect-ratio:16/9;background:black}
+button{appearance:none;background:none;color:var(--paper);font:inherit;cursor:pointer;text-align:left;border:0}
+button:hover{color:var(--gold)}button:focus-visible{outline:2px solid var(--gold)}
+nav button{border:1px solid #656761;font-size:14px;padding:8px 14px;border-radius:4px}nav button[aria-pressed=true]{background:var(--paper);color:#241d17}
+#list{overflow:auto;max-height:75vh}
+#list button{display:grid;grid-template-columns:55px auto;gap:12px;width:100%;align-items:center;padding:14px 7px;border-top:1px solid var(--line);font-size:16px}
+#list button[aria-current=true]{color:var(--gold);background:#302b24}time{color:var(--gold);font:14px ui-monospace,Menlo,monospace}
+.toolbar{font-size:14px;color:#d4cbbb;min-height:2.4em}#clock{font-variant-numeric:tabular-nums}
+#axis{height:26px;position:relative;background:#080908;margin-top:14px;border-radius:3px}
+#axis button{position:absolute;top:0;bottom:0;padding:0;background:#a57946;border-right:1px solid #000}
+#axis button:hover,#axis button[aria-current=true]{background:var(--gold)}
+#pin{position:absolute;top:-4px;bottom:-4px;width:2px;background:white;pointer-events:none}
+#detail{margin-top:19px;color:var(--sub);max-width:80ch;min-height:64px}
+#detail b{color:var(--paper);font-weight:600}#review{margin-top:8px}
+footer{border-top:1px solid var(--line);padding-top:19px;margin-top:29px}
+@media(max-width:890px){section{grid-template-columns:1fr}#list{max-height:none}main{padding:16px 4vw}#detail{font-size:15px}.switch{margin:18px 0}nav button{padding:9px 11px}}
+</style>
+<main>
+<header><span class="tag">2.3 &nbsp; / &nbsp; Опорные кадры</span><span id="total"></span><a href="anchors.mp4" download>Скачать MP4</a></header>
+<div class="switch"><h1></h1><nav aria-label="Режим просмотра"><button id="all" aria-pressed="true">Вся история</button><button id="only" aria-pressed="false">Только сцены</button></nav></div>
+<section><div><video id="film" controls playsinline preload="metadata" poster="data:image/jpeg;base64,%%POSTER%%" src="anchors.mp4"></video>
+<div id="axis"><i id="pin"></i></div>
+<div class="toolbar"><span id="current">Тестовая озвучка</span><span id="clock"></span></div>
+<div id="detail"><p id="intro">Светлые отрезки на шкале — готовые сцены. В промежутках остаются голос и чёрный экран. Нажмите на сцену, чтобы перейти к ней.</p><details id="review" hidden><summary>Что проверяем</summary><p id="why"></p><p id="limit"></p><p id="ask"></p></details></div>
+</div><aside><h2>Сцены</h2><div id="list"></div></aside></section>
+<footer id="credits"></footer>
+</main>
+<script>
+const meta=%%DATA%%
+const g=s=>document.getElementById(s),v=g('film'),ff=meta.fps,rows=meta.anchors
+const tm=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
+document.title=document.querySelector('h1').textContent=meta.title
+g('credits').textContent=meta.voice+' Рабочая копия для внутреннего просмотра.'
+g('total').textContent=rows.length+' сцен · '+tm(Math.round(meta.frames/ff))+' · '+meta.height+'p'
+let compact=false,now=-2,done=false
+function to(i){done=false;v.currentTime=rows[i].start/ff;v.play().catch(()=>{})}
+rows.forEach((r,i)=>{
+ const b=document.createElement('button'),time=document.createElement('time'),span=document.createElement('span')
+ time.textContent=tm(r.start/ff);span.textContent=r.title;b.append(time,span)
+ let bar=document.createElement('button')
+ bar.style.left=100*r.start/meta.frames+'%';bar.style.width=100*(r.end-r.start)/meta.frames+'%'
+ bar.title=r.title;bar.setAttribute('aria-label',r.title)
+ b.onclick=bar.onclick=()=>to(i);g('axis').insertBefore(bar,g('pin'));g('list').append(b)
+})
+function mode(skip){
+ compact=skip;done=false;g('all').setAttribute('aria-pressed',!skip);g('only').setAttribute('aria-pressed',skip)
+ if(skip){if(now<0){let i=rows.findIndex(r=>r.start>v.currentTime*ff);to(i<0?0:i)}else v.play().catch(()=>{})}
+}
+g('all').onclick=()=>mode(false);g('only').onclick=()=>mode(true)
+function update(){
+ let f=Math.round(v.currentTime*ff)
+ let i=rows.findIndex(r=>f>=r.start&&f<r.end)
+ if(compact&&i<0&&!v.seeking&&!v.paused&&!done){
+  let next=rows.findIndex(r=>r.start>f)
+  if(next>=0){v.currentTime=rows[next].start/ff;return}
+  v.pause();done=true
+ }
+ g('pin').style.left=Math.min(100,100*f/meta.frames)+'%'
+ g('clock').textContent=tm(v.currentTime)+' / '+tm(Math.round(meta.frames/ff))
+ if(i===now)return
+ now=i;document.querySelectorAll('#axis button,#list button').forEach((b,k)=>b.setAttribute('aria-current',k%rows.length===i))
+ g('review').hidden=i<0
+ if(i<0){g('current').textContent='Только голос';g('intro').textContent='Чёрный экран оставлен намеренно. Следующая сцена начнётся по ходу рассказа.';return}
+ const r=rows[i]
+ g('current').textContent=r.title;g('intro').textContent=r.status
+ g('why').textContent=r.task;g('limit').textContent=r.limit;g('ask').textContent=r.test
+}
+v.addEventListener('play',()=>{if(done&&compact)to(0)})
+v.addEventListener('seeked',update);v.addEventListener('timeupdate',update)
+v.addEventListener('error',()=>{g('intro').textContent='Откройте эту страницу рядом с локальным файлом anchors.mp4.'})
+function tick(){if(!v.paused)update();requestAnimationFrame(tick)}tick()
+</script>
+</html>
