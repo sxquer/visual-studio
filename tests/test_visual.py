@@ -147,6 +147,21 @@ class StudioTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.load(self.pr)
 
+    def test_reader_matches_published_files(self):
+        root = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"
+        data = v.load(root, 7)
+        html = v.render("view.html", v.reader(data))
+        self.assertIn("captions=false", html)
+        self.assertEqual(html, (root / "preview/view.html").read_text(encoding="utf8"))
+        self.assertEqual(v.render("desk.html", data), (root / "preview/index.html").read_text(encoding="utf8"))
+        self.assertEqual([k for k,r in data["lettering"].items() if r["purpose"]=="exception"], ["R41"])
+        self.assertEqual(len(v.reader(data)["cards"]), 120)
+
+    def test_checkpoints_survive_incomplete_redraw(self):
+        self.accept()
+        (self.pr / "frames/S01.svg").unlink()
+        self.assertEqual(len(v.current(self.pr)), 5)
+
     def test_episode(self):
         path = Path(__file__).resolve().parents[1] / "examples/znakomy-golos"
         data = v.load(path)
